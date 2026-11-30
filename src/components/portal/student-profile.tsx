@@ -705,29 +705,88 @@ export function AddStudent({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Admin: which teacher a student belongs to. */
+/** Admin: the teachers a student (or group) has. The first one is the main teacher. */
 function TeacherOf({ cohortId }: { cohortId: string }) {
-  const { db, me, assignTeacher, toast } = useTeacher();
+  const { db, me, setTeachers, toast } = useTeacher();
+  const [pick, setPick] = useState("");
+  const [busy, setBusy] = useState(false);
   const cohort = db.cohorts.find((c) => c.id === cohortId);
   if (!me.isAdmin || !cohort) return null;
+  const current = cohort.teacherIds.filter((id) => db.teachers.some((t) => t.id === id));
+  const others = db.teachers.filter((t) => !current.includes(t.id));
+  const save = async (ids: string[], done: string) => {
+    setBusy(true);
+    const ok = await setTeachers(cohortId, ids);
+    setBusy(false);
+    if (ok) toast(done);
+    return ok;
+  };
   return (
     <div className="mt-6 border-t border-navy/10 pt-5">
-      <Field label="Teacher">
-        <select
-          value={cohort.teacherId}
-          onChange={async (e) => {
-            if (await assignTeacher(cohortId, e.target.value || null)) toast("Teacher changed");
-          }}
-          className={fieldCls}
-        >
-          <option value="">Unassigned (admin only)</option>
-          {db.teachers.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <Label>{current.length > 1 ? `Teachers (${current.length})` : "Teacher"}</Label>
+      <ul className="mt-2 divide-y divide-navy/10">
+        {current.length === 0 && <li className="py-2.5 text-[14px] text-navy">Unassigned (admin only)</li>}
+        {current.map((id, i) => {
+          const t = db.teachers.find((x) => x.id === id)!;
+          return (
+            <li key={id} className="flex items-center justify-between gap-2 py-2">
+              <span className="min-w-0 truncate text-[14.5px] font-semibold text-navy">
+                {t.name}
+                {current.length > 1 && i === 0 && (
+                  <span className="ml-2 align-middle">
+                    <Chip>Main</Chip>
+                  </span>
+                )}
+              </span>
+              {current.length > 1 && (
+                <span className="flex shrink-0 gap-1.5">
+                  {i > 0 && (
+                    <Btn
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => save([id, ...current.filter((x) => x !== id)], `${t.name} is now the main teacher`)}
+                    >
+                      Make main
+                    </Btn>
+                  )}
+                  <Btn
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`Remove ${t.name}`}
+                    onClick={() => save(current.filter((x) => x !== id), `${t.name} removed`)}
+                  >
+                    <X size={14} /> Remove
+                  </Btn>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {others.length > 0 && (
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+          <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Teacher to add" className={fieldCls + " !mt-0"}>
+            <option value="">Choose a teacher</option>
+            {others.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+          <Btn
+            variant="navy"
+            disabled={!pick || busy}
+            onClick={async () => {
+              const name = db.teachers.find((t) => t.id === pick)?.name ?? "Teacher";
+              if (await save([...current, pick], `${name} added`)) setPick("");
+            }}
+          >
+            <UserPlus size={14} /> Add teacher
+          </Btn>
+        </div>
+      )}
     </div>
   );
 }

@@ -159,7 +159,8 @@ type Store = {
   /** admin: remove a teacher; their students become unassigned (admin only) */
   removeTeacher: (memberId: string) => Promise<boolean>;
   /** admin: move a student to another teacher */
-  assignTeacher: (cohortId: string, teacherId: string | null) => Promise<boolean>;
+  /** admin: every teacher of a student / group, main teacher first */
+  setTeachers: (cohortId: string, teacherIds: string[]) => Promise<boolean>;
   /** teacher: replace a student's weekly class times (upcoming classes follow) */
   setTimetable: (cohortId: string, slots: { weekday: number; start: string; duration: number }[]) => Promise<boolean>;
   /** teacher: take a student out of the portal without deleting anything, or bring them back */
@@ -792,12 +793,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         run("Removing the teacher", (api) =>
           api.from("members").delete().eq("id", num(memberId)).eq("role", "teacher").eq("is_admin", false),
         ),
-      assignTeacher: (cohortId, teacherId) =>
-        run("Changing the teacher", (api) =>
-          api
-            .from("cohorts")
-            .update({ teacher_id: teacherId ? num(teacherId) : null })
-            .eq("id", num(cohortId)),
+      setTeachers: (cohortId, teacherIds) =>
+        run("Changing the teachers", (api) =>
+          api.rpc("set_cohort_teachers", { p_cohort: num(cohortId), p_teachers: teacherIds.map(num) }),
         ),
       deleteAnnouncement: (id) => run("Deleting the announcement", (api) => api.from("announcements").delete().eq("id", num(id))),
       setTimetable: (cohortId, slots) =>

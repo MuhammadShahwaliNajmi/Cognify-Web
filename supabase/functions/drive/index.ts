@@ -83,8 +83,13 @@ const asUser = (token: string) =>
 async function assertTeaches(member: Member, cohortId: number) {
   if (member.role !== "teacher") throw new HttpError(403, "Teachers only");
   if (member.is_admin) return;
-  const { data: c } = await admin.from("cohorts").select("teacher_id").eq("id", cohortId).maybeSingle();
-  if (!c || c.teacher_id !== member.id) throw new HttpError(403, "This student isn't yours");
+  const { data: c } = await admin
+    .from("cohort_teachers")
+    .select("teacher_id")
+    .eq("cohort_id", cohortId)
+    .eq("teacher_id", member.id)
+    .maybeSingle();
+  if (!c) throw new HttpError(403, "This student isn't yours");
 }
 
 /* ---------------- Google auth ---------------- */

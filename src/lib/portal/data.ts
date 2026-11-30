@@ -33,6 +33,8 @@ export type Snapshot = {
     meet_url: string | null;
     join_code: string;
     teacher_id: Id | null;
+    /** every teacher of the class, main first (teachers only; [] for students) */
+    teacher_ids?: Id[] | null;
     archived_at: string | null;
     exam_on?: string | null;
     is_group?: boolean | null;
@@ -174,6 +176,7 @@ export function toPortal(all: Snapshot): Portal {
     meetUrl: c.meet_url ?? "",
     joinCode: c.join_code,
     teacherId: id(c.teacher_id),
+    teacherIds: c.teacher_ids?.length ? c.teacher_ids.map(id) : c.teacher_id != null ? [id(c.teacher_id)] : [],
     examOn: c.exam_on ?? "",
     isGroup: !!c.is_group,
   });

@@ -9,6 +9,7 @@ const EMPTY_COHORT: Cohort = {
   meetUrl: "",
   joinCode: "",
   teacherId: "",
+  teacherIds: [],
   examOn: "",
   isGroup: false,
 };

@@ -169,7 +169,7 @@ export function teachingOverview(db: DB, now: number, days = 30) {
   };
   return {
     total: row(db.cohorts.map((c) => c.id)),
-    teachers: db.teachers.map((t) => ({ teacher: t, ...row(db.cohorts.filter((c) => c.teacherId === t.id).map((c) => c.id)) })),
+    teachers: db.teachers.map((t) => ({ teacher: t, ...row(db.cohorts.filter((c) => c.teacherIds.includes(t.id)).map((c) => c.id)) })),
   };
 }
 

@@ -11,8 +11,12 @@ import { AddStudent, ArchivedStudent, PendingStudent, StudentProfile } from "@/c
 
 export default function TeacherStudents() {
   const { db, me, now } = useTeacher();
-  const teacherName = (cohortId: string) =>
-    db.teachers.find((t) => t.id === db.cohorts.find((c) => c.id === cohortId)?.teacherId)?.name ?? "Unassigned";
+  const teacherName = (cohortId: string) => {
+    const names = cohortOf(db, cohortId)
+      .teacherIds.map((id) => db.teachers.find((t) => t.id === id)?.name)
+      .filter(Boolean);
+    return `${names.length > 1 ? "Teachers" : "Teacher"}: ${names.join(", ") || "Unassigned"}`;
+  };
   const [openId, setOpenId] = useState<string | null>(null);
   // /portal/teacher/students/?open=<student id> opens that profile (links from the dashboard)
   useEffect(() => {
@@ -55,7 +59,7 @@ export default function TeacherStudents() {
         </Td>
         <Td className="whitespace-nowrap">
           {[c.board, c.subject].filter(Boolean).join(" · ") || "—"}
-          {me.isAdmin && <span className="block text-[12px] text-navy">Teacher: {teacherName(c.id)}</span>}
+          {me.isAdmin && <span className="block text-[12px] text-navy">{teacherName(c.id)}</span>}
         </Td>
         <Td align="right" className="tabular-nums">
           {attendancePct(db, s.id, s.cohortId, now)}%
@@ -125,7 +129,7 @@ export default function TeacherStudents() {
                   </Td>
                   <Td className="whitespace-nowrap">
                     {[group.board, group.subject].filter(Boolean).join(" · ") || "—"}
-                    {me.isAdmin && <span className="block text-[12px] text-navy">Teacher: {teacherName(group.id)}</span>}
+                    {me.isAdmin && <span className="block text-[12px] text-navy">{teacherName(group.id)}</span>}
                   </Td>
                   <Td colSpan={4} align="right">
                     {members.length ? (
@@ -148,7 +152,7 @@ export default function TeacherStudents() {
                 </Td>
                 <Td className="whitespace-nowrap">
                   {[c.board, c.subject].filter(Boolean).join(" · ") || "—"}
-                  {me.isAdmin && <span className="block text-[12px] text-navy">Teacher: {teacherName(c.id)}</span>}
+                  {me.isAdmin && <span className="block text-[12px] text-navy">{teacherName(c.id)}</span>}
                 </Td>
                 <Td colSpan={4} align="right">
                   <Status tone="attention">Not joined yet</Status>

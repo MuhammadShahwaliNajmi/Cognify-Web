@@ -17,8 +17,10 @@ export type Cohort = {
   meetUrl: string;
   /** Visible to teachers (and to the student who already joined). */
   joinCode: string;
-  /** the teacher this student belongs to ("" if unassigned → admin only) */
+  /** the main teacher ("" if unassigned → admin only) */
   teacherId: string;
+  /** every teacher of this student / group, main teacher first */
+  teacherIds: string[];
   /** the student's exam date (yyyy-mm-dd), "" if not set: the home screen counts down to it */
   examOn: string;
   /** a group class: several students share it (timetable, Meet, work, files); one join code for all */

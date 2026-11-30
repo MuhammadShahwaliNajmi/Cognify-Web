@@ -103,6 +103,7 @@ export function demoSnapshot(role: "teacher" | "student" | "group"): Snapshot {
       meet_url: "https://meet.google.com/abc-defg-hij",
       join_code: "K7QM-2XPD",
       teacher_id: 1,
+      teacher_ids: [1, 2],
       archived_at: null,
       exam_on: "2027-05-04",
     },

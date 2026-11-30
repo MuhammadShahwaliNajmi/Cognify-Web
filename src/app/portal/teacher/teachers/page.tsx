@@ -68,7 +68,7 @@ export default function TeacherAccounts() {
   if (!me.isAdmin) return null;
 
   const teachers = [...db.teachers].sort((a, b) => Number(b.isAdmin) - Number(a.isAdmin) || a.name.localeCompare(b.name));
-  const studentsOf = (t: Teacher) => db.cohorts.filter((c) => c.teacherId === t.id);
+  const studentsOf = (t: Teacher) => db.cohorts.filter((c) => c.teacherIds.includes(t.id));
   const admins = teachers.filter((t) => t.isAdmin).length;
   const isMe = (t: Teacher) => t.id === me.id;
 
