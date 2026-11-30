@@ -300,6 +300,7 @@ export function StudentProfile({ s, onArchived }: { s: Student; onArchived: () =
               </div>
             </div>
           )}
+          <AttendanceList s={s} />
           <div className="mt-6">
             <Label>Work this term</Label>
             <ul className="mt-2">
@@ -360,8 +361,71 @@ export function StudentProfile({ s, onArchived }: { s: Student; onArchived: () =
           <RepeatingClasses cohortId={s.cohortId} />
           <TeacherOf cohortId={s.cohortId} />
           <AccessControls s={s} onDeleted={onArchived} />
-          {cohortOf(db, s.cohortId).isGroup && <ArchiveStudent cohortId={s.cohortId} name={s.name} onArchived={onArchived} />}
+          <ArchiveStudent cohortId={s.cohortId} name={s.name} onArchived={onArchived} />
         </>
+      )}
+    </div>
+  );
+}
+
+/** Every past class for one student, newest first: attendance is taken automatically, and corrected here. */
+function AttendanceList({ s }: { s: Student }) {
+  const { db, now, setAttendance, toast } = useTeacher();
+  const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const past = db.sessions
+    .filter((x) => x.cohortId === s.cohortId && !x.virtual && new Date(x.start).getTime() < now)
+    .sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
+  if (!past.length) return null;
+  const shown = all ? past : past.slice(0, 6);
+  const mark = async (sessionId: string, present: boolean) => {
+    setBusy(sessionId);
+    if (await setAttendance(sessionId, s.id, present)) toast(present ? "Marked present" : "Marked absent");
+    setBusy(null);
+  };
+  return (
+    <div className="mt-6">
+      <Label>Attendance</Label>
+      <ul className="mt-2">
+        {shown.map((x) => {
+          const here = x.attendance[s.id];
+          return (
+            <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-navy/10 py-2.5 first:border-t-0">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium tracking-tight text-navy">{x.title || "Class"}</p>
+                <p className="text-xs text-navy">
+                  {fmtDate(x.start)}, {fmtTime(x.start)}
+                  {here === undefined && " · not taken yet"}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Btn
+                  variant={here === true ? "navy" : "outline"}
+                  size="sm"
+                  aria-pressed={here === true}
+                  disabled={busy === x.id}
+                  onClick={() => here !== true && mark(x.id, true)}
+                >
+                  Present
+                </Btn>
+                <Btn
+                  variant={here === false ? "navy" : "outline"}
+                  size="sm"
+                  aria-pressed={here === false}
+                  disabled={busy === x.id}
+                  onClick={() => here !== false && mark(x.id, false)}
+                >
+                  Absent
+                </Btn>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {past.length > 6 && (
+        <Btn variant="ghost" size="sm" className="mt-1" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${past.length} classes`}
+        </Btn>
       )}
     </div>
   );

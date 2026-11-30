@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { cn, spring } from "@/lib/utils";
 import { initials } from "@/lib/portal/format";
@@ -321,13 +321,7 @@ export function Modal({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
-          className="fixed inset-0 z-[80] flex items-end justify-center md:items-center md:p-6"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-        >
+        <ModalLayer key="modal">
           <div className="absolute inset-0 bg-navy-deep/55" onClick={onClose} aria-hidden="true" />
           <motion.div
             role="dialog"
@@ -365,9 +359,30 @@ export function Modal({
             </div>
             {children}
           </motion.div>
-        </motion.div>
+        </ModalLayer>
       )}
     </AnimatePresence>
+  );
+}
+
+/**
+ * The dialog's full-screen layer. It stops catching clicks the moment the dialog starts closing and is
+ * hidden when the fade ends: an animation inside (e.g. a tab underline) can stall the unmount, and an
+ * invisible layer left on top would make the whole page unclickable.
+ */
+function ModalLayer({ children }: { children: React.ReactNode }) {
+  const present = useIsPresent();
+  return (
+    <motion.div
+      className="fixed inset-0 z-[80] flex items-end justify-center md:items-center md:p-6"
+      style={{ pointerEvents: present ? "auto" : "none" }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, display: "flex" }}
+      exit={{ opacity: 0, transitionEnd: { display: "none" } }}
+      transition={{ duration: 0.2 }}
+    >
+      {children}
+    </motion.div>
   );
 }
 

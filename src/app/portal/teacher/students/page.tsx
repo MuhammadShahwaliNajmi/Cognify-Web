@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, UserPlus, Users } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ChevronRight, Download, UserPlus, Users } from "lucide-react";
 import { attendancePct, averagePct, cohortOf } from "@/lib/portal/selectors";
 import { useTeacher } from "@/lib/portal/store";
 import { exportAttendance, exportGrades } from "@/lib/portal/export";
@@ -26,6 +27,27 @@ export default function TeacherStudents() {
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
   const [setupId, setSetupId] = useState<string | null>(null);
+  // group classes start folded; the ones a teacher unfolds stay unfolded on this device
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try {
+      setUnfolded(new Set(JSON.parse(localStorage.getItem("cl-open-groups") ?? "[]")));
+    } catch {
+      /* storage unavailable: everything starts folded */
+    }
+  }, []);
+  const toggleGroup = (id: string) =>
+    setUnfolded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      try {
+        localStorage.setItem("cl-open-groups", JSON.stringify(Array.from(next)));
+      } catch {
+        /* not remembered, still works */
+      }
+      return next;
+    });
   const [adding, setAdding] = useState(false);
   const [archivedId, setArchivedId] = useState<string | null>(null);
   const archivedOpen = db.archived.find((c) => c.id === archivedId);
@@ -46,7 +68,7 @@ export default function TeacherStudents() {
     const c = cohortOf(db, s.cohortId);
     return (
       <RowLink key={s.id} onClick={() => setOpenId(s.id)}>
-        <Td className={inGroup ? "!pl-12" : undefined}>
+        <Td className={inGroup ? "!pl-[4.25rem]" : undefined}>
           <span className="block font-medium text-navy">
             {s.name}
             {off.has(s.id) && (
@@ -112,10 +134,16 @@ export default function TeacherStudents() {
             {entries.flatMap(({ st, group }) => {
               if (!group) return [studentRow(st!, false)];
               const members = everyone.filter((x) => x.cohortId === group.id).sort((a, b) => a.name.localeCompare(b.name));
+              const isOpen = unfolded.has(group.id);
               return [
-                <RowLink key={`g${group.id}`} onClick={() => setSetupId(group.id)}>
+                <RowLink key={`g${group.id}`} onClick={() => (members.length ? toggleGroup(group.id) : setSetupId(group.id))}>
                   <Td>
                     <span className="flex items-center gap-2.5">
+                      <ChevronRight
+                        size={16}
+                        aria-label={isOpen ? "Hide students" : "Show students"}
+                        className={cn("shrink-0 text-navy transition-transform duration-200", isOpen && "rotate-90", !members.length && "invisible")}
+                      />
                       <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold text-navy-deep">
                         <Users size={14} />
                       </span>
@@ -133,15 +161,23 @@ export default function TeacherStudents() {
                   </Td>
                   <Td colSpan={4} align="right">
                     {members.length ? (
-                      <span className="text-[13px] font-semibold text-navy underline decoration-gold decoration-2 underline-offset-4">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSetupId(group.id);
+                        }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        className="min-h-[40px] rounded text-[13px] font-semibold text-navy underline decoration-gold decoration-2 underline-offset-4 focus-gold"
+                      >
                         Group settings
-                      </span>
+                      </button>
                     ) : (
                       <Status tone="attention">No students yet</Status>
                     )}
                   </Td>
                 </RowLink>,
-                ...members.map((m) => studentRow(m, true)),
+                ...(isOpen ? members.map((m) => studentRow(m, true)) : []),
               ];
             })}
             {waiting.map((c) => (
