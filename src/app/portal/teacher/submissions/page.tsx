@@ -4,7 +4,7 @@ import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Paperclip, Send, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { classLabel, gradingText, scoreText } from "@/lib/portal/selectors";
+import { classLabel, gradingText, isLate, scoreText } from "@/lib/portal/selectors";
 import { useTeacher } from "@/lib/portal/store";
 import { HOUR, fmtBytes, fmtDate, fmtDuration, fmtRelative, fmtTime } from "@/lib/portal/format";
 import { WorkAndFeedbackFiles, cleanPoint } from "@/components/portal/work";
@@ -50,7 +50,7 @@ function MarkForm({ sub, onReturned }: { sub: Submission; onReturned: () => void
   const n = a.grading === "none" ? 1 : Number(marks);
   const marksOk = a.grading === "none" || (marks.trim() !== "" && Number.isFinite(n) && n >= 0 && n <= a.maxMarks);
   const ok = marksOk && feedback.trim().length > 0;
-  const late = new Date(sub.submittedAt).getTime() > new Date(a.dueAt).getTime();
+  const late = isLate(db, a, sub);
 
   return (
     <div className="grid grid-cols-1 gap-5 md:h-[calc(94dvh-8.5rem)] md:grid-cols-[minmax(0,1fr)_400px]">
@@ -64,7 +64,12 @@ function MarkForm({ sub, onReturned }: { sub: Submission; onReturned: () => void
           <div className="min-w-0">
             <p className="text-[15px] font-semibold tracking-tight text-navy">{st.name}</p>
             <p className="text-[13px] text-navy">
-              Handed in {fmtDate(sub.submittedAt)}, {fmtTime(sub.submittedAt)} {late ? "· after the deadline" : ""}
+              Handed in {fmtDate(sub.submittedAt)}, {fmtTime(sub.submittedAt)}
+              {late && (
+                <span className="ml-2 align-middle">
+                  <Status tone="attention">Late</Status>
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -344,12 +349,17 @@ function Submissions() {
                   </Td>
                   <Td className="whitespace-nowrap">
                     <span title={`${fmtDate(x.submittedAt)}, ${fmtTime(x.submittedAt)}`}>{fmtRelative(x.submittedAt, now)}</span>
+                    {isLate(db, a, x) && (
+                      <span className="ml-2 align-middle">
+                        <Status tone="attention">Late</Status>
+                      </span>
+                    )}
                   </Td>
                   <Td>
                     {x.status === "marked" ? (
                       <Status tone="done">Returned</Status>
                     ) : left < 0 ? (
-                      <Status tone="attention">Late by {fmtDuration(-left)}</Status>
+                      <Status tone="attention">Marking overdue {fmtDuration(-left)}</Status>
                     ) : left < 6 * HOUR ? (
                       <Status tone="attention">{fmtDuration(left)} left</Status>
                     ) : (

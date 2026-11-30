@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Clock, FileText, Paperclip, Send, Timer, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStudent } from "@/lib/portal/store";
-import { GRACE_MS, assessmentState, attemptFor, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
+import { GRACE_MS, assessmentState, attemptFor, isLate, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
 import { fmtBytes, fmtClock, fmtDate, fmtDateLong, fmtRelative, fmtTime, MB } from "@/lib/portal/format";
 import { isPhoto, photosToPdf } from "@/lib/portal/photos-pdf";
 import type { Assignment } from "@/lib/portal/types";
@@ -21,11 +21,11 @@ const STATE_LABEL: Record<AssessmentState, string> = {
   grace: "Time up · submit now",
   submitted: "Submitted",
   marked: "Marked",
-  missed: "Missed",
+  missed: "Overdue",
   "time-up": "Time ran out",
 };
 const tone = (s: AssessmentState) =>
-  s === "marked" || s === "submitted" ? "done" : s === "upcoming" || s === "in-progress" || s === "grace" ? "attention" : "plain";
+  s === "marked" || s === "submitted" ? "done" : s === "upcoming" || s === "missed" || s === "in-progress" || s === "grace" ? "attention" : "plain";
 
 /* ---------------- the timed room ---------------- */
 function Room({ a }: { a: Assignment }) {
@@ -110,11 +110,11 @@ function Room({ a }: { a: Assignment }) {
         </div>
       </div>
 
-      {/* not started */}
-      {state === "upcoming" && (
+      {/* not started (overdue ones can still be started; they're marked late) */}
+      {(state === "upcoming" || state === "missed") && (
         <div className="mt-6 space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Fact label="Start before" value={`${fmtDate(a.dueAt)}, ${fmtTime(a.dueAt)}`} />
+            <Fact label={state === "missed" ? "Was due" : "Start before"} value={`${fmtDate(a.dueAt)}, ${fmtTime(a.dueAt)}`} />
             <Fact label="Time once started" value={`${a.timeLimitMin} minutes`} />
             <Fact label="Marks" value={String(a.maxMarks)} />
           </div>
@@ -124,11 +124,16 @@ function Room({ a }: { a: Assignment }) {
               <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-navy">{a.brief}</p>
             </div>
           )}
+          {state === "missed" && (
+            <p className="text-[15px] font-semibold text-navy">
+              This was due {fmtRelative(a.dueAt, now)}. You can still take it, but it will be marked as a late submission.
+            </p>
+          )}
           {parent ? (
             <p className="text-[15px] font-semibold text-navy">Not started yet.</p>
           ) : (
             <Btn variant="gold" size="lg" onClick={() => setConfirming(true)}>
-              <Timer size={18} /> Start assessment
+              <Timer size={18} /> {state === "missed" ? "Start late" : "Start assessment"}
             </Btn>
           )}
         </div>
@@ -220,17 +225,17 @@ function Room({ a }: { a: Assignment }) {
       )}
 
       {/* finished */}
-      {(state === "submitted" || state === "marked" || state === "missed" || state === "time-up") && (
+      {(state === "submitted" || state === "marked" || state === "time-up") && (
         <div className="mt-6 space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             <Status tone={tone(state)}>{STATE_LABEL[state]}</Status>
+            {isLate(db, a, sub) && <Status tone="attention">Late</Status>}
             {attempt && (
               <span className="text-sm text-navy">
                 Started {fmtDateLong(attempt.startedAt)}, {fmtTime(attempt.startedAt)}
               </span>
             )}
           </div>
-          {state === "missed" && <p className="text-[15px] text-navy">This assessment closed on {fmtDate(a.dueAt)} at {fmtTime(a.dueAt)} without being started.</p>}
           {state === "time-up" && <p className="text-[15px] text-navy">The time ran out before anything was submitted.</p>}
 
           {sub?.status === "marked" && <FeedbackPanel a={a} sub={sub} now={now} />}
@@ -310,7 +315,10 @@ function Assessments() {
                 {fmtDate(a.dueAt)}, {fmtTime(a.dueAt)}
               </Td>
               <Td>
-                <Status tone={tone(state)}>{STATE_LABEL[state]}</Status>
+                <span className="inline-flex flex-wrap gap-1.5">
+                  <Status tone={tone(state)}>{STATE_LABEL[state]}</Status>
+                  {isLate(db, a, sub) && <Status tone="attention">Late</Status>}
+                </span>
               </Td>
               <Td align="right" className="whitespace-nowrap tabular-nums">
                 {sub?.status === "marked" && !sub.seenAt ? (

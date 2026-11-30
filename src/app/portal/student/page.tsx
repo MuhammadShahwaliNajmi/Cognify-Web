@@ -42,7 +42,7 @@ export default function StudentDashboard() {
       (a) =>
         a.cohortId === me.cohortId &&
         !mine.some((x) => x.assignmentId === a.id) &&
-        (!a.timeLimitMin || ["upcoming", "in-progress", "grace"].includes(assessmentState(db, a, me.id, now))),
+        (!a.timeLimitMin || ["upcoming", "missed", "in-progress", "grace"].includes(assessmentState(db, a, me.id, now))),
     )
     .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime());
   const notices = db.announcements.filter((a) => !a.cohortId || a.cohortId === me.cohortId).slice(0, 3);
@@ -119,7 +119,9 @@ export default function StudentDashboard() {
                           <Status tone="attention">
                             {assessmentState(db, a, me.id, now) === "upcoming"
                               ? `Timed · start by ${fmtRelative(a.dueAt, now)}`
-                              : "In progress"}
+                              : assessmentState(db, a, me.id, now) === "missed"
+                                ? "Timed · overdue"
+                                : "In progress"}
                           </Status>
                         ) : ms < 0 ? (
                           <Status tone="attention">Overdue</Status>

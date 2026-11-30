@@ -1,12 +1,18 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { assessmentState, isScored, scoreText, studentsIn, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
+import { assessmentState, isLate, isScored, scoreText, studentsIn, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
 import { fmtRelative } from "@/lib/portal/format";
 import type { Assignment, DB, Student, Submission } from "@/lib/portal/types";
 import { Avatar, Status } from "./ui";
 
-export type MemberWork = { st: Student; sub?: Submission; state: AssessmentState | "todo" | "handed-in" | "returned" | "missing" };
+export type MemberWork = {
+  st: Student;
+  sub?: Submission;
+  state: AssessmentState | "todo" | "handed-in" | "returned" | "missing";
+  /** handed in after the deadline */
+  late: boolean;
+};
 
 /** Each student's position on one piece of a group's work. */
 export function groupWork(db: DB, a: Assignment, now: number): MemberWork[] {
@@ -14,9 +20,10 @@ export function groupWork(db: DB, a: Assignment, now: number): MemberWork[] {
     .sort((x, y) => x.name.localeCompare(y.name))
     .map((st) => {
       const sub = submissionFor(db, a.id, st.id);
-      if (a.timeLimitMin) return { st, sub, state: assessmentState(db, a, st.id, now) };
+      const late = isLate(db, a, sub);
+      if (a.timeLimitMin) return { st, sub, state: assessmentState(db, a, st.id, now), late };
       const state = sub?.status === "marked" ? "returned" : sub ? "handed-in" : new Date(a.dueAt).getTime() < now ? "missing" : "todo";
-      return { st, sub, state };
+      return { st, sub, state, late };
     });
 }
 
@@ -28,17 +35,19 @@ export function GroupStatus({ work }: { work: MemberWork[] }) {
   const done = count("returned", "marked");
   const missing = count("missing", "missed", "time-up");
   const running = count("in-progress", "grace");
+  const late = work.filter((w) => w.late).length;
   if (!n) return <Status>No students yet</Status>;
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {toMark > 0 && <Status tone="attention">{toMark} to mark</Status>}
       {running > 0 && <Status tone="attention">{running} in progress</Status>}
+      {late > 0 && <Status tone="attention">{late} late</Status>}
       {done === n ? (
         <Status tone="done">All returned</Status>
       ) : (
         <span className="text-[13px] text-navy">
           {n - count("todo", "upcoming", "missing", "missed", "time-up")} of {n} handed in
-          {missing > 0 ? ` · ${missing} missed` : ""}
+          {missing > 0 ? ` · ${missing} overdue` : ""}
         </span>
       )}
     </span>
@@ -65,7 +74,7 @@ const LABEL: Record<MemberWork["state"], string> = {
   grace: "In progress",
   submitted: "To mark",
   marked: "Marked",
-  missed: "Missed",
+  missed: "Overdue",
   "time-up": "No answer",
 };
 const TONE = (s: MemberWork["state"]) =>
@@ -103,9 +112,10 @@ export function GroupWorkList({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14.5px] font-semibold text-navy">{w.st.name}</span>
                 <span className="block text-[12.5px] text-navy">
-                  {w.sub ? `Handed in ${fmtRelative(w.sub.submittedAt, now)}` : LABEL[w.state]}
+                  {w.sub ? `Handed in ${w.late ? "late, " : ""}${fmtRelative(w.sub.submittedAt, now)}` : LABEL[w.state]}
                 </span>
               </span>
+              {w.late && <Status tone="attention">Late</Status>}
               <Status tone={TONE(w.state)}>{LABEL[w.state]}</Status>
               <span className="w-20 text-right text-[14px] font-semibold tabular-nums text-navy">
                 {w.sub?.status === "marked" ? scoreText(a, w.sub.marks) : ""}

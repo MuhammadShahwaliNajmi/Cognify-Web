@@ -6,7 +6,7 @@ import { Paperclip, Pencil, PenLine, Plus, RotateCcw, Trash2 } from "lucide-reac
 import { cn } from "@/lib/utils";
 import { useTeacher } from "@/lib/portal/store";
 import { uploadFile } from "@/lib/portal/storage";
-import { assessmentState, attemptFor, classLabel, cohortOf, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
+import { assessmentState, attemptFor, classLabel, cohortOf, isLate, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
 import { DAY, dateInput, fmtDate, fmtDuration, fmtTime, timeInput } from "@/lib/portal/format";
 import type { Assignment, Student } from "@/lib/portal/types";
 import {
@@ -35,7 +35,7 @@ const STATE_LABEL: Record<AssessmentState, string> = {
   grace: "In progress",
   submitted: "To mark",
   marked: "Marked",
-  missed: "Missed",
+  missed: "Overdue",
   "time-up": "No answer",
 };
 const tone = (s: AssessmentState) =>
@@ -276,6 +276,7 @@ function AttemptDetail({ a, student, onClose }: { a: Assignment; student: Studen
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <Status tone={tone(state)}>{student ? STATE_LABEL[state] : "No student yet"}</Status>
+        {isLate(db, a, sub) && <Status tone="attention">Late</Status>}
         <Status>{a.timeLimitMin} min</Status>
         <Status>
           Start before {fmtDate(a.dueAt)}, {fmtTime(a.dueAt)}
@@ -461,7 +462,14 @@ export default function TeacherAssessments() {
                   {fmtDate(a.dueAt)}, {fmtTime(a.dueAt)}
                 </Td>
                 <Td>
-                  {group ? <GroupStatus work={work} /> : <Status tone={tone(state)}>{student ? STATE_LABEL[state] : "Not joined"}</Status>}
+                  {group ? (
+                    <GroupStatus work={work} />
+                  ) : (
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <Status tone={tone(state)}>{student ? STATE_LABEL[state] : "Not joined"}</Status>
+                      {isLate(db, a, sub) && <Status tone="attention">Late</Status>}
+                    </span>
+                  )}
                 </Td>
                 <Td align="right" className="whitespace-nowrap tabular-nums">
                   {group ? (

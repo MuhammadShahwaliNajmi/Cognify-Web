@@ -118,6 +118,20 @@ export function assessmentState(db: DB, a: { id: string; dueAt: string }, studen
   return now <= new Date(a.dueAt).getTime() ? "upcoming" : "missed";
 }
 
+/**
+ * Handed in after the deadline. A regular assignment: submitted after it was due (a replacement counts
+ * from when it was replaced). A timed assessment: started after its start-by time.
+ */
+export function isLate(db: DB, a: { id: string; dueAt: string; timeLimitMin?: number }, sub: { studentId: string; submittedAt: string } | undefined) {
+  if (!sub) return false;
+  const due = new Date(a.dueAt).getTime();
+  if (a.timeLimitMin) {
+    const t = attemptFor(db, a.id, sub.studentId);
+    return !!t && new Date(t.startedAt).getTime() > due;
+  }
+  return new Date(sub.submittedAt).getTime() > due;
+}
+
 /** Whole days from today to the exam date (0 = today), or null when no date / it has passed. */
 export function daysToExam(c: Cohort, now: number) {
   if (!c.examOn) return null;

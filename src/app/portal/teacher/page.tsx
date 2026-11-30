@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { classLabel, cohortOf, topicOf } from "@/lib/portal/selectors";
+import { classLabel, cohortOf, isLate, topicOf } from "@/lib/portal/selectors";
 import { useTeacher } from "@/lib/portal/store";
 import { DAY, HOUR, fmtDateLong, fmtDay, fmtDuration, fmtRelative, fmtTime, sessionState } from "@/lib/portal/format";
 import { flagKey, needsAttention, type Flag } from "@/lib/portal/insights";
@@ -198,10 +198,17 @@ export default function TeacherDashboard() {
                     <RowLink key={x.id} onClick={() => router.push(`/portal/teacher/submissions/?back=1&open=${x.id}`)}>
                       <Td className="font-medium">{st.name}</Td>
                       <Td>{a.title}</Td>
-                      <Td className="whitespace-nowrap">{fmtRelative(x.submittedAt, now)}</Td>
+                      <Td className="whitespace-nowrap">
+                        {fmtRelative(x.submittedAt, now)}
+                        {isLate(db, a, x) && (
+                          <span className="ml-2 align-middle">
+                            <Status tone="attention">Late</Status>
+                          </span>
+                        )}
+                      </Td>
                       <Td align="right">
                         {left < 0 ? (
-                          <Status tone="attention">Late by {fmtDuration(-left)}</Status>
+                          <Status tone="attention">Marking overdue {fmtDuration(-left)}</Status>
                         ) : (
                           <Status tone={left < 6 * HOUR ? "attention" : "plain"}>{fmtDuration(left)} left</Status>
                         )}

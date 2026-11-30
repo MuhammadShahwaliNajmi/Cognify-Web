@@ -2,7 +2,7 @@
  * Teacher insights, shared by the website and the app: which students need attention,
  * and a plain-text progress report a teacher can send to parents (WhatsApp, email, print).
  */
-import { cohortOf, courseOf, isScored, submissionFor } from "./selectors";
+import { cohortOf, courseOf, isLate, isScored, submissionFor } from "./selectors";
 import type { DB, Student } from "./types";
 
 const DAY = 86_400_000;
@@ -83,9 +83,7 @@ export function progressReport(db: DB, st: Student, now: number, opts: { days?: 
     (a) => a.cohortId === st.cohortId && new Date(a.dueAt).getTime() < now && new Date(a.dueAt).getTime() >= from,
   );
   const handed = due.filter((a) => submissionFor(db, a.id, st.id));
-  const onTime = handed.filter(
-    (a) => new Date(submissionFor(db, a.id, st.id)!.submittedAt).getTime() <= new Date(a.dueAt).getTime() + 2 * 60_000,
-  );
+  const onTime = handed.filter((a) => !isLate(db, a, submissionFor(db, a.id, st.id)));
 
   const marked = markedPcts(db, st);
   const inWindow = marked.filter((x) => x.sub.markedAt && new Date(x.sub.markedAt).getTime() >= from);
@@ -132,7 +130,7 @@ export function onTimeStreak(db: DB, studentId: string, cohortId: string, now: n
   let n = 0;
   for (const a of past) {
     const sub = submissionFor(db, a.id, studentId);
-    if (!sub || new Date(sub.submittedAt).getTime() > new Date(a.dueAt).getTime() + 2 * 60_000) break;
+    if (!sub || isLate(db, a, sub)) break;
     n++;
   }
   return n;

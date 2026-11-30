@@ -9,7 +9,7 @@ import { StudentCell } from "@/components/portal/student-cell";
 import { uploadFile } from "@/lib/portal/storage";
 import { DAY, dateInput, fmtDate, fmtRelative, fmtTime, timeInput } from "@/lib/portal/format";
 import { ASSIGNMENT_KINDS, GRADINGS, type Assignment, type AssignmentKind, type Grading } from "@/lib/portal/types";
-import { classLabel, cohortOf, gradingText, scoreText, studentsIn } from "@/lib/portal/selectors";
+import { classLabel, cohortOf, gradingText, isLate, scoreText, studentsIn } from "@/lib/portal/selectors";
 import { QuestionPaperField } from "@/components/portal/work";
 import { GroupStatus, GroupWorkList, groupScore, groupWork } from "@/components/portal/group-work";
 import {
@@ -361,17 +361,20 @@ export default function TeacherAssignments() {
                     {fmtDate(a.dueAt)}, {fmtTime(a.dueAt)}
                   </Td>
                   <Td>
-                    {group ? (
-                      <GroupStatus work={work} />
-                    ) : sub?.status === "marked" ? (
-                      <Status tone="done">Returned</Status>
-                    ) : sub ? (
-                      <Status tone="attention">To mark</Status>
-                    ) : due < 0 ? (
-                      <Status tone="attention">Overdue</Status>
-                    ) : (
-                      <span className="text-navy">Due {fmtRelative(a.dueAt, now)}</span>
-                    )}
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {group ? (
+                        <GroupStatus work={work} />
+                      ) : sub?.status === "marked" ? (
+                        <Status tone="done">Returned</Status>
+                      ) : sub ? (
+                        <Status tone="attention">To mark</Status>
+                      ) : due < 0 ? (
+                        <Status tone="attention">Overdue</Status>
+                      ) : (
+                        <span className="text-navy">Due {fmtRelative(a.dueAt, now)}</span>
+                      )}
+                      {!group && isLate(db, a, sub) && <Status tone="attention">Late</Status>}
+                    </span>
                   </Td>
                   <Td align="right" className="whitespace-nowrap tabular-nums">
                     {group ? (

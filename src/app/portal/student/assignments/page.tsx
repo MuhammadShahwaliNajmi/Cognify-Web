@@ -4,7 +4,7 @@ import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, CheckCircle2, Clock, FileText, Paperclip, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { gradingText, scoreText, submissionFor } from "@/lib/portal/selectors";
+import { gradingText, isLate, scoreText, submissionFor } from "@/lib/portal/selectors";
 import { useStudent } from "@/lib/portal/store";
 import { HOUR, MB, fmtBytes, fmtDate, fmtDuration, fmtRelative, fmtTime } from "@/lib/portal/format";
 import { isPhoto, photosToPdf } from "@/lib/portal/photos-pdf";
@@ -234,7 +234,7 @@ function Pending({ a, sub }: { a: Assignment; sub?: Submission }) {
 
   const steps = sub
     ? [
-        { t: "Submitted", d: `${fmtDate(sub.submittedAt)}, ${fmtTime(sub.submittedAt)}`, done: true },
+        { t: isLate(db, a, sub) ? "Submitted late" : "Submitted", d: `${fmtDate(sub.submittedAt)}, ${fmtTime(sub.submittedAt)}`, done: true },
         {
           t: "With your examiner",
           d:
@@ -262,6 +262,12 @@ function Pending({ a, sub }: { a: Assignment; sub?: Submission }) {
           <Chip tone={msLeft < 0 ? "navy" : msLeft < 48 * HOUR ? "gold" : "outline"}>
             <Clock size={11} />
             {msLeft < 0 ? `Was due ${fmtRelative(a.dueAt, now)}` : `Due ${fmtDate(a.dueAt)}, ${fmtTime(a.dueAt)}`}
+          </Chip>
+        )}
+        {sub && isLate(db, a, sub) && (
+          <Chip tone="gold">
+            <Clock size={11} />
+            Handed in late
           </Chip>
         )}
       </div>
@@ -355,6 +361,11 @@ function Pending({ a, sub }: { a: Assignment; sub?: Submission }) {
       {!sub && !parent && (
         <div className="mt-6">
           <Label>Hand in your work</Label>
+          {msLeft < 0 && (
+            <p className="mt-2 text-[15px] font-semibold text-navy">
+              This was due {fmtRelative(a.dueAt, now)}. You can still hand it in; it will be marked as a late submission.
+            </p>
+          )}
           <div className="mt-3">
             <SubmitForm a={a} />
           </div>
@@ -438,6 +449,8 @@ function Assignments() {
                       ) : (
                         <Status tone="attention">New feedback</Status>
                       )
+                    ) : sub && isLate(db, a, sub) ? (
+                      <Status tone="attention">Submitted late</Status>
                     ) : sub ? (
                       <Status>Submitted {fmtRelative(sub.submittedAt, now)}</Status>
                     ) : ms < 0 ? (
