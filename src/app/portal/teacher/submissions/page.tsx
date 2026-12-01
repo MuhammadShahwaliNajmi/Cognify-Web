@@ -339,7 +339,7 @@ function Submissions() {
               if (!st || !a) return null;
               const left = new Date(x.submittedAt).getTime() + 24 * HOUR - now;
               return (
-                <RowLink key={x.id} onClick={() => setOpenId(x.id)}>
+                <RowLink key={x.id} onClick={() => setOpenId(x.id)} onHover={() => prefetchWork(x)}>
                   <Td>
                     <StudentCell db={db} cohortId={st.cohortId} name={st.name} />
                   </Td>

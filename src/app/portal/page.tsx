@@ -80,6 +80,11 @@ export default function PortalSignIn() {
   // back from Google's full-page sign-in (the store swaps the token for a session)
   const [returning, setReturning] = useState(false);
   useEffect(() => setReturning(window.location.hash.includes("id_token=")), []);
+  // load both home screens while sign-in and the portal's data are still loading
+  useEffect(() => {
+    router.prefetch("/portal/teacher/");
+    router.prefetch("/portal/student/");
+  }, [router]);
 
   useEffect(() => {
     if (status !== "ready" || !auth) return;

@@ -596,11 +596,13 @@ export function EmptyRow({ cols, children }: { cols: number; children: React.Rea
   );
 }
 
-/** Clickable table row (opens a detail view). */
-export function RowLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+/** Clickable table row (opens a detail view). `onHover`: start loading what it opens (pointer over it or focused). */
+export function RowLink({ onClick, onHover, children }: { onClick: () => void; onHover?: () => void; children: React.ReactNode }) {
   return (
     <tr
       onClick={onClick}
+      onPointerEnter={onHover}
+      onFocus={onHover}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onClick())}
       tabIndex={0}
       className="cursor-pointer transition-colors hover:bg-gold/[0.08] focus:bg-gold/[0.12] focus:outline-none"

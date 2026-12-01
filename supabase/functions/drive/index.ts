@@ -178,6 +178,9 @@ const hmacKey = crypto.subtle.importKey("raw", enc.encode(SECRET), { name: "HMAC
 const b64url = (buf: ArrayBuffer) =>
   btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const sign = async (payload: string) => b64url(await crypto.subtle.sign("HMAC", await hmacKey, enc.encode(payload)));
+/** Links expire at the end of the next clock hour (valid 1 to 2 hours), so a file's link
+ *  stays the same for the whole hour and repeat opens come from the browser's cache. */
+const linkExpiry = () => String((Math.floor(Date.now() / 3_600_000) + 2) * 3600);
 
 /* ---------------- routes ---------------- */
 async function route(req: Request): Promise<Response> {
@@ -253,7 +256,8 @@ async function route(req: Request): Promise<Response> {
       if (v) headers.set(h, v);
     }
     headers.set("Accept-Ranges", "bytes");
-    headers.set("Cache-Control", "private, max-age=3600");
+    // cache until the link expires: reopening the file within the hour needs no download
+    headers.set("Cache-Control", `private, max-age=${Math.max(0, Number(e) - Math.floor(Date.now() / 1000))}`);
     headers.set("Content-Disposition", `${d === "1" ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(n)}`);
     return new Response(res.body, { status: res.status, headers });
   }
@@ -393,7 +397,7 @@ async function route(req: Request): Promise<Response> {
     // teacher: links for many stills at once (RLS: only their own students' events)
     const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Number.isFinite).slice(0, 1000);
     const { data } = ids.length ? await asUser(token).from("proctor_events").select("id, path").in("id", ids) : { data: [] };
-    const e = String(Math.floor(Date.now() / 1000) + 3600);
+    const e = linkExpiry();
     const urls: Record<string, string> = {};
     for (const ev of data ?? []) {
       if (!ev.path || ev.path.includes("/")) continue;
@@ -433,7 +437,7 @@ async function route(req: Request): Promise<Response> {
       name = data?.attachment_name ?? name;
     }
     if (!fileId) throw new HttpError(404, "File not found");
-    const e = String(Math.floor(Date.now() / 1000) + 3600);
+    const e = linkExpiry();
     const d = body.download ? "1" : "0";
     const s = await sign(`${fileId}.${e}.${d}`);
     const q = new URLSearchParams({ f: fileId, e, d, n: name, s });
