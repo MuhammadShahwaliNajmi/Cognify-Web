@@ -1,29 +1,13 @@
+// The Concept Lab app was retired (2026-12-01). Phones that installed it still run
+// its old service worker; this replacement deletes its caches, uninstalls itself
+// and sends any open app window to the portal.
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener("fetch", () => {});
-
-self.addEventListener("push", (e) => {
-  let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Concept Lab", {
-    body: d.body || "",
-    icon: "/app/icon-192.png",
-    badge: "/app/icon-192.png",
-    tag: d.tag,
-    data: { url: d.url || "/app/" },
-  }));
-});
-
-self.addEventListener("notificationclick", (e) => {
-  e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || "/app/", self.location.origin).href;
-  e.waitUntil((async () => {
-    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const app = open.find((c) => new URL(c.url).pathname.indexOf("/app/") === 0);
-    if (app) {
-      await app.focus();
-      return app.navigate(url);
-    }
-    return self.clients.openWindow(url);
-  })());
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys()) await caches.delete(key);
+      await self.registration.unregister();
+      for (const client of await self.clients.matchAll({ type: "window" })) client.navigate("/portal/");
+    })(),
+  );
 });

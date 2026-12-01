@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session as AuthSession, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 import { loadPortal, toPortal, type Portal } from "./data";
-import { forwardToApp, startGoogleRedirect, takeGoogleRedirect } from "./google-redirect";
+import { startGoogleRedirect, takeGoogleRedirect } from "./google-redirect";
 import { browserWasClosed, markAlive } from "./keep-signed-in";
 import { clearAssessmentProctoring, clearProctoring } from "./proctoring";
 import { cohortOf } from "./selectors";
@@ -239,8 +239,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       }
     }
     if (!sb) return setStatus("signed-out");
-    // signing in for the phone app: hand Google's answer back to the app and stop here
-    if (forwardToApp()) return;
     let cancelled = false;
     // "keep me signed in" was off and the browser has been closed since: sign out on this device
     const expired = browserWasClosed();
