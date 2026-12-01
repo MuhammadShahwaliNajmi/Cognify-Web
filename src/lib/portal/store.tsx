@@ -6,6 +6,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { loadPortal, toPortal, type Portal } from "./data";
 import { forwardToApp, startGoogleRedirect, takeGoogleRedirect } from "./google-redirect";
 import { browserWasClosed, markAlive } from "./keep-signed-in";
+import { clearAssessmentProctoring, clearProctoring } from "./proctoring";
 import { cohortOf } from "./selectors";
 import { StorageError, fileLink, trashFeedbackFile, trashResource, uploadFile } from "./storage";
 import type { Assignment, Auth, DB, Resource, SeriesInput, Session, Student, Submission, Teacher } from "./types";
@@ -109,11 +110,14 @@ type Store = {
   /** teacher: change a timed assessment (questions are replaced; empty removes them) */
   updateAssessment: (
     id: string,
-    p: Pick<Assignment, "title" | "unit" | "brief" | "dueAt" | "maxMarks"> & { timeLimitMin: number; questions: string },
+    p: Pick<Assignment, "title" | "unit" | "brief" | "dueAt" | "maxMarks" | "proctorCamera" | "proctorScreen"> & {
+      timeLimitMin: number;
+      questions: string;
+    },
   ) => Promise<boolean>;
   /** student: start the clock (once) */
   startAssessment: (assignmentId: string) => Promise<boolean>;
-  /** teacher: let a student take an assessment again (clears their attempt and answer) */
+  /** teacher: let a student take an assessment again (clears their attempt, answer and camera/screen record) */
   allowRetake: (assignmentId: string, studentId: string) => Promise<boolean>;
   markWork: (id: string, m: Pick<Submission, "marks" | "feedback" | "strengths" | "improvements">) => Promise<boolean>;
   /** open a handed-in piece of work in a new tab */
@@ -535,6 +539,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
               due_at: a.dueAt,
               max_marks: a.maxMarks,
               time_limit_min: a.timeLimitMin,
+              proctor_camera: !!a.proctorCamera,
+              proctor_screen: !!a.proctorScreen,
               attachment_file_id: a.attachmentFileId || null,
               attachment_name: a.attachmentName || null,
               attachment_mime: a.attachmentMime || null,
@@ -555,6 +561,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
               due_at: p.dueAt,
               max_marks: p.maxMarks,
               time_limit_min: p.timeLimitMin,
+              proctor_camera: !!p.proctorCamera,
+              proctor_screen: !!p.proctorScreen,
             })
             .eq("id", num(id));
           if (error) return { error };
@@ -566,6 +574,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         parent ? viewOnly() : run("Starting the assessment", (api) => api.rpc("start_assessment", { p_assignment: num(assignmentId) })),
       allowRetake: (assignmentId, studentId) =>
         run("Allowing a retake", async (api) => {
+          const cleared = await clearProctoring(api, assignmentId, studentId);
+          if (cleared.error) return cleared;
           const sub = await api.from("submissions").delete().eq("assignment_id", num(assignmentId)).eq("member_id", num(studentId));
           if (sub.error) return sub;
           return api.from("assessment_attempts").delete().eq("assignment_id", num(assignmentId)).eq("member_id", num(studentId));
@@ -596,7 +606,14 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
             )
             .eq("id", num(id)),
         ),
-      deleteAssignment: (id) => run("Deleting the assignment", (api) => api.from("assignments").delete().eq("id", num(id))),
+      deleteAssignment: (id) =>
+        run("Deleting the assignment", async (api) => {
+          if (db.assignments.some((a) => a.id === id && (a.proctorCamera || a.proctorScreen))) {
+            const cleared = await clearAssessmentProctoring(api, id);
+            if (cleared.error) return cleared;
+          }
+          return api.from("assignments").delete().eq("id", num(id));
+        }),
       openAttachment: (assignmentId) => open(() => fileLink("assignment", assignmentId)),
       submitWork: async ({ assignmentId, studentId, file, answerText, note, onProgress }) => {
         if (parent) return viewOnly();

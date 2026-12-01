@@ -303,7 +303,7 @@ export function demoSnapshot(role: "teacher" | "student" | "group"): Snapshot {
     asg(5, 102, "Monopoly vs perfect competition", "Essay", "Theory of the firm", at(-2 * DAY), 25),
     asg(6, 102, "Break-even analysis worksheet", "Problem set", "Costs and revenue", at(4 * DAY), 30),
     asg(7, 103, "Marketing mix case study", "Past paper", "Marketing", at(2 * DAY), 20),
-    asg(8, 101, "Unit 2 test: market failure", "Assessment", "Market failure", at(2 * DAY), 20, 45),
+    { ...asg(8, 101, "Unit 2 test: market failure", "Assessment", "Market failure", at(2 * DAY), 20, 45), proctor_camera: true, proctor_screen: true },
     asg(9, 102, "Mid-term: theory of the firm", "Assessment", "Theory of the firm", at(-3 * DAY), 30, 60),
     asg(10, 103, "Quiz: business objectives", "Assessment", "Business objectives", at(5 * DAY), 15, 30),
     asg(11, 106, "Evaluate expansionary fiscal policy", "Essay", "Evaluate expansionary fiscal policy", at(-1 * DAY), 15),

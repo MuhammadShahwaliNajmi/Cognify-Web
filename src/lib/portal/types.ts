@@ -167,6 +167,9 @@ export type Assignment = {
   attachmentMime?: string;
   /** set → a timed assessment: start before dueAt, then this many minutes */
   timeLimitMin?: number;
+  /** timed assessments: the student's camera stays on / their whole screen is shared while it runs */
+  proctorCamera?: boolean;
+  proctorScreen?: boolean;
 };
 
 /** A student's run at a timed assessment. */

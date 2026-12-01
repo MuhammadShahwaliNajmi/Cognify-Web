@@ -12,7 +12,8 @@ import { isPhoto, photosToPdf } from "@/lib/portal/photos-pdf";
 import type { Assignment } from "@/lib/portal/types";
 import { Btn, EmptyRow, Label, Modal, PageHeader, RowLink, Status, Table, Td, fieldCls } from "@/components/portal/ui";
 import { useTick } from "@/components/portal/classroom";
-import { FeedbackPanel, WorkAndFeedbackFiles } from "@/components/portal/work";
+import { FeedbackPanel, FileView, WorkAndFeedbackFiles, paperFile } from "@/components/portal/work";
+import { ProctorBadge, ProctorChecklist, ProctorPaused, canShareScreen, isProctored, proctorLabel, useProctor } from "@/components/portal/proctor";
 import { WorkThread } from "@/components/portal/thread";
 
 const STATE_LABEL: Record<AssessmentState, string> = {
@@ -59,6 +60,15 @@ function Room({ a }: { a: Assignment }) {
   }, [key, answer]);
 
   const live = state === "in-progress" || state === "grace";
+  // camera / whole screen, when the teacher asked for them
+  const proctored = isProctored(a);
+  const p = useProctor(a, me.id, live && !parent);
+  const { stop } = p;
+  useEffect(() => {
+    if (state === "submitted" || state === "marked" || state === "time-up") stop();
+  }, [state, stop]);
+  const paused = proctored && state === "in-progress" && !p.ready;
+  const noScreenHere = !!a.proctorScreen && !canShareScreen();
   const left = attempt ? new Date(attempt.endsAt).getTime() - now : 0;
   const graceLeft = attempt ? new Date(attempt.endsAt).getTime() + GRACE_MS - now : 0;
   const canSend = live && !busy && (answer.trim().length > 0 || !!file || !!sub);
@@ -95,7 +105,7 @@ function Room({ a }: { a: Assignment }) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[12px] text-gold font-semibold">
-              Timed assessment · {a.timeLimitMin} min · {a.maxMarks} marks
+              Timed assessment · {a.timeLimitMin} min · {a.maxMarks} marks{proctored && ` · ${proctorLabel(a)} on`}
             </p>
             <h1 className="mt-1.5 text-[1.5rem] font-bold leading-tight tracking-tight text-white">{a.title}</h1>
           </div>
@@ -131,6 +141,10 @@ function Room({ a }: { a: Assignment }) {
           )}
           {parent ? (
             <p className="text-[15px] font-semibold text-navy">Not started yet.</p>
+          ) : noScreenHere ? (
+            <p className="rounded-xl border-l-[3px] border-gold bg-navy/[0.04] p-4 text-[15px] font-semibold text-navy">
+              This assessment shares your screen. Take it on a laptop or desktop computer.
+            </p>
           ) : (
             <Btn variant="gold" size="lg" onClick={() => setConfirming(true)}>
               <Timer size={18} /> {state === "missed" ? "Start late" : "Start assessment"}
@@ -139,8 +153,12 @@ function Room({ a }: { a: Assignment }) {
         </div>
       )}
 
+      {/* live, but the camera or screen went off: questions hidden until they're back */}
+      {paused && <ProctorPaused a={a} p={p} />}
+      {live && proctored && <ProctorBadge p={p} />}
+
       {/* live */}
-      {live && (
+      {live && !paused && (
         <div className="mt-6 space-y-6">
           {a.brief && (
             <div className="rounded-xl border-l-[3px] border-gold bg-navy/[0.04] p-5">
@@ -154,11 +172,15 @@ function Room({ a }: { a: Assignment }) {
               <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-navy">{db.questions[a.id]}</p>
             </div>
           )}
-          {a.attachmentFileId && (
-            <Btn variant="navy" onClick={() => openAttachment(a.id)}>
-              <Paperclip size={15} /> Open question paper
-            </Btn>
-          )}
+          {/* proctored: the paper opens in the page, since a new tab counts as leaving */}
+          {a.attachmentFileId &&
+            (proctored ? (
+              <FileView file={paperFile(a)} className="[&_iframe]:h-[75vh]" />
+            ) : (
+              <Btn variant="navy" onClick={() => openAttachment(a.id)}>
+                <Paperclip size={15} /> Open question paper
+              </Btn>
+            ))}
 
           <div className="rounded-xl border border-navy/15 p-5">
             <Label>Your answer</Label>
@@ -249,10 +271,11 @@ function Room({ a }: { a: Assignment }) {
           <p className="text-[15px] leading-relaxed text-navy">
             You&apos;ll have <span className="font-semibold">{a.timeLimitMin} minutes</span>. The clock keeps running even if you close this page.
           </p>
+          {proctored && <ProctorChecklist a={a} p={p} />}
           <div className="flex gap-2.5">
             <Btn
               variant="gold"
-              disabled={busy}
+              disabled={busy || !p.ready}
               onClick={async () => {
                 setBusy(true);
                 const ok = await startAssessment(a.id);

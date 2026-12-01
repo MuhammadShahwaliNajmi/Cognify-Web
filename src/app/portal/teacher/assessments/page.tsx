@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Paperclip, Pencil, PenLine, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Camera, Check, Monitor, Paperclip, Pencil, PenLine, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTeacher } from "@/lib/portal/store";
 import { uploadFile } from "@/lib/portal/storage";
@@ -28,6 +28,7 @@ import {
 import { StudentCell } from "@/components/portal/student-cell";
 import { GroupStatus, GroupWorkList, groupScore, groupWork } from "@/components/portal/group-work";
 import { QuestionPaperField, TypedAnswer, WorkFile, hasFile } from "@/components/portal/work";
+import { ProctorRecord, isProctored, proctorLabel } from "@/components/portal/proctor";
 
 const STATE_LABEL: Record<AssessmentState, string> = {
   upcoming: "Not started",
@@ -40,6 +41,41 @@ const STATE_LABEL: Record<AssessmentState, string> = {
 };
 const tone = (s: AssessmentState) =>
   s === "marked" ? "done" : s === "submitted" || s === "in-progress" || s === "grace" ? "attention" : "plain";
+
+/** an on/off setting shown as a pill switch */
+function Toggle({
+  on,
+  onChange,
+  disabled,
+  icon,
+  children,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className={cn(
+        "inline-flex min-h-11 items-center gap-2.5 rounded-full border px-4 py-2 text-[15px] font-semibold transition-colors focus-gold disabled:opacity-60",
+        on ? "border-navy-deep bg-navy-deep text-white" : "border-navy/20 bg-white text-navy hover:border-gold",
+      )}
+    >
+      {icon}
+      {children}
+      <span className={cn("grid h-5 w-5 place-items-center rounded-full border", on ? "border-gold bg-gold text-navy-deep" : "border-navy/30")}>
+        {on && <Check size={13} strokeWidth={3} />}
+      </span>
+    </button>
+  );
+}
 
 /* ---------------- create / edit ---------------- */
 function AssessmentForm({
@@ -66,6 +102,8 @@ function AssessmentForm({
     time: startBy ? timeInput(startBy) : "21:00",
     limit: String(editing?.timeLimitMin ?? 60),
     maxMarks: String(editing?.maxMarks ?? 20),
+    camera: !!editing?.proctorCamera,
+    screen: !!editing?.proctorScreen,
   });
   const [deleting, setDeleting] = useState(false);
   // a new assessment can go to several students at once
@@ -137,6 +175,17 @@ function AssessmentForm({
           />
         </Field>
       </div>
+      <div>
+        <p className="block text-[13px] font-semibold text-navy">While the student takes it</p>
+        <div className="mt-2 flex flex-wrap gap-2.5">
+          <Toggle on={f.camera} onChange={(v) => set("camera", v)} disabled={started} icon={<Camera size={16} />}>
+            Camera on
+          </Toggle>
+          <Toggle on={f.screen} onChange={(v) => set("screen", v)} disabled={started} icon={<Monitor size={16} />}>
+            Share screen
+          </Toggle>
+        </div>
+      </div>
       <Field label="Instructions (optional, visible before starting)">
         <textarea
           value={f.brief}
@@ -179,6 +228,8 @@ function AssessmentForm({
               maxMarks: marks,
               timeLimitMin: limit,
               questions: f.questions,
+              proctorCamera: f.camera,
+              proctorScreen: f.screen,
             });
             setBusy(false);
             if (!saved) return;
@@ -215,6 +266,8 @@ function AssessmentForm({
                 grading: "marks",
                 timeLimitMin: limit,
                 questions: f.questions,
+                proctorCamera: f.camera,
+                proctorScreen: f.screen,
                 ...attachment,
               })) && saved;
           setBusy(false);
@@ -322,6 +375,8 @@ function AttemptDetail({ a, student, onClose }: { a: Assignment; student: Studen
         </Btn>
       )}
 
+      {student && attempt && isProctored(a) && <ProctorRecord a={a} studentId={student.id} />}
+
       {sub?.answerText && <TypedAnswer text={sub.answerText} />}
       {sub && hasFile(sub) && <WorkFile sub={sub} className="[&_iframe]:h-[60vh]" />}
 
@@ -341,7 +396,8 @@ function AttemptDetail({ a, student, onClose }: { a: Assignment; student: Studen
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Allow a retake?">
         <div className="space-y-5">
           <p className="text-[15px] text-navy">
-            {student?.name}&apos;s attempt{sub ? " and answer" : ""} will be cleared. They can start again before {fmtDate(a.dueAt)},{" "}
+            {student?.name}&apos;s {["attempt", sub && "answer", isProctored(a) && "camera and screen record"].filter(Boolean).join(", ")} will be
+            cleared. They can start again before {fmtDate(a.dueAt)},{" "}
             {fmtTime(a.dueAt)}.
           </p>
           <div className="flex gap-2.5">
@@ -456,7 +512,9 @@ export default function TeacherAssessments() {
                 </Td>
                 <Td className="text-navy">
                   <span className="block font-medium">{a.title}</span>
-                  <span className="block text-[12px]">{a.timeLimitMin} min</span>
+                  <span className="block text-[12px]">
+                    {a.timeLimitMin} min{isProctored(a) && ` · ${proctorLabel(a)}`}
+                  </span>
                 </Td>
                 <Td className="whitespace-nowrap">
                   {fmtDate(a.dueAt)}, {fmtTime(a.dueAt)}

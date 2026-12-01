@@ -94,6 +94,8 @@ export type Snapshot = {
     max_marks: number;
     time_limit_min: number | null;
     grading?: Grading | null;
+    proctor_camera?: boolean;
+    proctor_screen?: boolean;
     attachment_url: string | null;
     attachment_file_id: string | null;
     attachment_name: string | null;
@@ -355,6 +357,8 @@ export function toPortal(all: Snapshot): Portal {
         attachmentName: a.attachment_name ?? undefined,
         attachmentMime: a.attachment_mime ?? undefined,
         timeLimitMin: a.time_limit_min ?? undefined,
+        proctorCamera: !!a.proctor_camera,
+        proctorScreen: !!a.proctor_screen,
       })),
       attempts: snap.attempts.map((t) => ({
         assignmentId: id(t.assignment_id),
