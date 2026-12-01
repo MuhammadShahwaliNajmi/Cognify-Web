@@ -15,7 +15,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
     { href: "/portal/teacher/calendar/", label: "Calendar", badge: requests },
     {
       href: "/portal/teacher/assignments/",
-      label: "Classwork",
+      label: "Tasks",
       children: [
         { href: "/portal/teacher/assignments/", label: "Assignments" },
         { href: "/portal/teacher/assessments/", label: "Assessments" },

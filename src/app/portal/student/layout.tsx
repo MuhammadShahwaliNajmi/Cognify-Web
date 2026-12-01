@@ -24,7 +24,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     { href: "/portal/student/calendar/", label: "Calendar" },
     {
       href: "/portal/student/assignments/",
-      label: "Classwork",
+      label: "Tasks",
       badge: todo + tests,
       children: [
         { href: "/portal/student/assignments/", label: "Assignments", badge: todo },
