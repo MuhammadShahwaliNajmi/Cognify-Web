@@ -4,6 +4,7 @@
  * Only imported when NODE_ENV is "development", so it never ships.
  */
 import type { Snapshot } from "./data";
+import type { Application } from "./types";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -453,4 +454,14 @@ export function demoSnapshot(role: "teacher" | "student" | "group"): Snapshot {
       (q) => myAssignments.has(q.assignment_id) && snap.attempts.some((t) => t.member_id === meId && t.assignment_id === q.assignment_id),
     ),
   };
+}
+
+/** Made-up website applications for the local preview of the Applications page. */
+export function demoApplications(): Application[] {
+  const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
+  return [
+    { id: 3, name: "Ayesha Khan", email: "ayesha.khan@example.com", phone: "0300 1234567", board: "IB", subject: "Economics", level: "DP1", plan: "Core", scholarship: "Merit Based", message: "Looking for help with the IA and Paper 3.", created_at: at(5) },
+    { id: 2, name: "Hamza Siddiqui", email: "hamza.s@example.com", phone: "+92 321 7654321", board: "Cambridge", subject: "Both", level: "A2", plan: "Elite", scholarship: null, message: null, created_at: at(30) },
+    { id: 1, name: "Mariam Javed", email: "mariam.javed@example.com", phone: null, board: "Pearson", subject: "Business", level: "IGCSE", plan: "Not Sure", scholarship: "Need Based", message: "Can classes be on weekends?", created_at: at(24 * 9) },
+  ];
 }

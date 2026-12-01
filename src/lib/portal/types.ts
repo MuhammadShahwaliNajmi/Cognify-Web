@@ -278,3 +278,18 @@ export const EMPTY_DB: DB = {
   attempts: [],
   questions: {},
 };
+
+/** One application from the website's Apply page (public.applications). */
+export type Application = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  board: string;
+  subject: string;
+  level: string | null;
+  plan: string | null;
+  scholarship: string | null;
+  message: string | null;
+  created_at: string;
+};

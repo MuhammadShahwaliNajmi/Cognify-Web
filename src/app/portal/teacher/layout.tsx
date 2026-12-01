@@ -32,7 +32,12 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       nav={nav}
       menuLinks={[
         { href: "/portal/teacher/parents/", label: "Parents" },
-        ...(isAdmin ? [{ href: "/portal/teacher/teachers/", label: "Teachers and admins" }] : []),
+        ...(isAdmin
+          ? [
+              { href: "/portal/teacher/applications/", label: "Applications" },
+              { href: "/portal/teacher/teachers/", label: "Teachers and admins" },
+            ]
+          : []),
       ]}
     >
       {children}
