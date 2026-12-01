@@ -20,7 +20,7 @@ export const proctorLabel = (a: Assignment) =>
 export const canShareScreen = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
 
 const CAMERA_EVERY = 30_000;
-const SCREEN_EVERY = 60_000;
+const SCREEN_EVERY = 30_000;
 
 type Grab = { video: HTMLVideoElement; stream: MediaStream };
 

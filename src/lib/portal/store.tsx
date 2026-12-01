@@ -624,21 +624,16 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         };
         if (file)
           try {
+            // every file lives in the school's Google Drive
             const up = await uploadFile(file, { purpose: "submission", assignmentId }, onProgress);
             stored = { drive_file_id: up.id, file_path: null, mime_type: up.mimeType || file.type || null };
           } catch (e) {
-            if (!(e instanceof StorageError && e.status === 503)) {
-              toast(message(e, "Upload failed"));
-              return false;
-            }
-            // file storage isn't connected → keep students able to hand in, via the built-in bucket
-            const path = `${studentId}/${assignmentId}/${Date.now()}-${file.name.replace(/[^\w.\- ]+/g, "_").slice(-120)}`;
-            const up = await sb.storage.from("submissions").upload(path, file, { contentType: file.type || undefined });
-            if (up.error) {
-              toast(`Upload failed: ${up.error.message}`);
-              return false;
-            }
-            stored = { drive_file_id: null, file_path: path, mime_type: file.type || null };
+            toast(
+              e instanceof StorageError && e.status === 503
+                ? "File uploads are paused right now. Please tell your teacher, or type your answer instead."
+                : message(e, "Upload failed"),
+            );
+            return false;
           }
         return run("Submitting", (api) =>
           api.from("submissions").upsert(

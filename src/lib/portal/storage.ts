@@ -38,7 +38,8 @@ export type UploadTarget =
   | { purpose: "resource"; cohortId: string; folderId?: string | null }
   | { purpose: "assignment"; cohortId: string }
   | { purpose: "submission"; assignmentId: string }
-  | { purpose: "feedback"; submissionId: string };
+  | { purpose: "feedback"; submissionId: string }
+  | { purpose: "proctoring"; assignmentId: string };
 
 /** Upload one file; `onProgress` gets 0–1. Resolves with the stored file's id. */
 export async function uploadFile(file: File, target: UploadTarget, onProgress?: (p: number) => void): Promise<Uploaded> {
@@ -76,6 +77,14 @@ export async function uploadFile(file: File, target: UploadTarget, onProgress?: 
 /** Signed link (valid ~1 hour) to view or download a stored file. */
 export const fileLink = (kind: "resource" | "submission" | "assignment" | "feedback", id: string, download = false) =>
   call<{ url: string }>("link", { kind, id: Number(id), download }).then((r) => r.url);
+
+/** Teacher: links for many camera/screen stills at once, keyed by proctor event id. */
+export const proctorLinks = (eventIds: string[]) =>
+  call<{ urls: Record<string, string> }>("link", { kind: "proctoring", ids: eventIds.map(Number) }).then((r) => r.urls);
+
+/** Teacher: bin the stills of one student's attempt (or of everyone's, without a student). */
+export const trashProctoring = (assignmentId: string, studentId?: string) =>
+  call<{ ok: boolean }>("trash", { proctoring: { assignmentId: Number(assignmentId), studentId: studentId ? Number(studentId) : undefined } });
 
 export const trashFeedbackFile = (feedbackFileId: string) => call<{ ok: boolean }>("trash", { feedbackFileId: Number(feedbackFileId) });
 

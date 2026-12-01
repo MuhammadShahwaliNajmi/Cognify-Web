@@ -7,7 +7,8 @@
 //   /upload            any       → starts a resumable upload; the browser sends the bytes straight to Google
 //   /link              any       → short-lived signed URL for a file the caller may see (checked with RLS)
 //   GET /file                    → streams the file (signed URL only)
-//   /trash             teacher   → deletes a resource (or a returned feedback file) and moves its file to the bin
+//   /trash             teacher   → deletes a resource (or a returned feedback file) and moves its file to the bin;
+//                                  with `proctoring`, bins an assessment's camera/screen stills
 //
 // Scope is drive.file: the app only ever sees files and folders it created.
 // Secrets: GOOGLE_CLIENT_SECRET (Edge Function secret). Supabase keys come from the platform.
@@ -146,8 +147,9 @@ async function studentFolder(cohortId: number): Promise<string> {
   return id;
 }
 
-async function systemFolder(cohortId: number, kind: "Assignments" | "Submissions"): Promise<string> {
-  const col = kind === "Assignments" ? "drive_assignments_folder_id" : "drive_submissions_folder_id";
+async function systemFolder(cohortId: number, kind: "Assignments" | "Submissions" | "Proctoring"): Promise<string> {
+  const col =
+    kind === "Assignments" ? "drive_assignments_folder_id" : kind === "Submissions" ? "drive_submissions_folder_id" : "drive_proctoring_folder_id";
   const { data: c } = await admin.from("cohorts").select(col).eq("id", cohortId).single();
   const existing = (c as Record<string, string | null> | null)?.[col];
   if (existing) return existing;
@@ -213,7 +215,8 @@ async function route(req: Request): Promise<Response> {
     const { data: prev } = await admin.from("drive_auth").select("account_email").eq("id", 1).maybeSingle();
     if (prev && prev.account_email !== email) {
       // a different account: its folders don't exist there, start the tree afresh
-      await admin.from("cohorts").update({ drive_folder_id: null, drive_assignments_folder_id: null, drive_submissions_folder_id: null }).not("id", "is", null);
+      await admin.from("cohorts").update({ drive_folder_id: null, drive_assignments_folder_id: null, drive_submissions_folder_id: null, drive_proctoring_folder_id: null }).not("id", "is", null);
+      await admin.from("assessment_attempts").update({ drive_folder_id: null }).not("drive_folder_id", "is", null);
       await admin.from("folders").update({ drive_folder_id: null }).not("id", "is", null);
     }
     await admin.from("drive_auth").upsert({
@@ -304,6 +307,47 @@ async function route(req: Request): Promise<Response> {
       }
       parent = await systemFolder(member.cohort_id, "Submissions");
       driveName = `${a.title} — ${name}`;
+    } else if (body.purpose === "proctoring") {
+      // a camera photo or screenshot, only while the student's own proctored attempt runs
+      if (member.role !== "student" || !member.cohort_id) throw new HttpError(403, "Students only");
+      if (size > 3 * MB || !mime.startsWith("image/")) throw new HttpError(413, "Images under 3 MB only");
+      const { data: a } = await admin
+        .from("assignments")
+        .select("id, title, cohort_id, time_limit_min, proctor_camera, proctor_screen")
+        .eq("id", body.assignmentId)
+        .single();
+      if (!a || a.cohort_id !== member.cohort_id || !a.time_limit_min || !(a.proctor_camera || a.proctor_screen)) {
+        throw new HttpError(404, "Assessment not found");
+      }
+      const { data: t } = await admin
+        .from("assessment_attempts")
+        .select("started_at, ends_at, drive_folder_id")
+        .eq("assignment_id", a.id)
+        .eq("member_id", member.id)
+        .maybeSingle();
+      if (!t || Date.now() > new Date(t.ends_at).getTime() + 2 * 60_000) throw new HttpError(403, "The assessment isn't running");
+      let folder: string | null = t.drive_folder_id;
+      if (!folder) {
+        const day = new Date(t.started_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", day: "numeric", month: "short", year: "numeric" });
+        const made = await newFolder(`${a.title} — ${day}`, await systemFolder(a.cohort_id, "Proctoring"));
+        // camera and screen can arrive together: keep whichever folder was saved first
+        const { data: won } = await admin
+          .from("assessment_attempts")
+          .update({ drive_folder_id: made })
+          .eq("assignment_id", a.id)
+          .eq("member_id", member.id)
+          .is("drive_folder_id", null)
+          .select("drive_folder_id");
+        if (won?.length) folder = made;
+        else {
+          await drive(`files/${encodeURIComponent(made)}?fields=id`, { method: "PATCH", body: JSON.stringify({ trashed: true }) }).catch(() => null);
+          const { data: again } = await admin.from("assessment_attempts").select("drive_folder_id").eq("assignment_id", a.id).eq("member_id", member.id).single();
+          folder = again?.drive_folder_id ?? null;
+        }
+      }
+      if (!folder) throw new HttpError(500, "Couldn't create the folder");
+      parent = folder;
+      driveName = `${new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour12: false }).replace(/:/g, ".")} ${name}`;
     } else if (body.purpose === "feedback") {
       // a file returned with the feedback (marked copy, model answer…): kept beside the student's work
       const { data: sub } = await admin.from("submissions").select("id, assignment_id").eq("id", body.submissionId).maybeSingle();
@@ -342,6 +386,20 @@ async function route(req: Request): Promise<Response> {
     return json(req, { uploadUrl });
   }
 
+  if (action === "link" && body.kind === "proctoring") {
+    // teacher: links for many stills at once (RLS: only their own students' events)
+    const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Number.isFinite).slice(0, 1000);
+    const { data } = ids.length ? await asUser(token).from("proctor_events").select("id, path").in("id", ids) : { data: [] };
+    const e = String(Math.floor(Date.now() / 1000) + 3600);
+    const urls: Record<string, string> = {};
+    for (const ev of data ?? []) {
+      if (!ev.path || ev.path.includes("/")) continue;
+      const s = await sign(`${ev.path}.${e}.0`);
+      urls[ev.id] = `${FN_URL}/file?${new URLSearchParams({ f: ev.path, e, d: "0", n: `still-${ev.id}.jpg`, s })}`;
+    }
+    return json(req, { urls });
+  }
+
   if (action === "link") {
     const kind = body.kind as "resource" | "submission" | "assignment" | "feedback";
     const id = Number(body.id);
@@ -377,6 +435,21 @@ async function route(req: Request): Promise<Response> {
     const s = await sign(`${fileId}.${e}.${d}`);
     const q = new URLSearchParams({ f: fileId, e, d, n: name, s });
     return json(req, { url: `${FN_URL}/file?${q}` });
+  }
+
+  if (action === "trash" && body.proctoring) {
+    // bin the stills folders of one student's attempt, or of every attempt at the assessment
+    const { data: a } = await admin.from("assignments").select("id, cohort_id").eq("id", body.proctoring.assignmentId).maybeSingle();
+    if (!a) throw new HttpError(404, "Assessment not found");
+    await assertTeaches(member, a.cohort_id);
+    let q = admin.from("assessment_attempts").select("member_id, drive_folder_id").eq("assignment_id", a.id).not("drive_folder_id", "is", null);
+    if (body.proctoring.studentId) q = q.eq("member_id", Number(body.proctoring.studentId));
+    const { data: rows } = await q;
+    for (const r of rows ?? []) {
+      await drive(`files/${encodeURIComponent(r.drive_folder_id)}?fields=id`, { method: "PATCH", body: JSON.stringify({ trashed: true }) }).catch(() => null);
+      await admin.from("assessment_attempts").update({ drive_folder_id: null }).eq("assignment_id", a.id).eq("member_id", r.member_id);
+    }
+    return json(req, { ok: true });
   }
 
   if (action === "trash" && body.feedbackFileId) {
