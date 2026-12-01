@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { fileLink, previewKind, uploadFile } from "@/lib/portal/storage";
 import { usePortal } from "@/lib/portal/store";
 import { fmtBytes, fmtDate, fmtRelative, fmtTime } from "@/lib/portal/format";
-import { scoreText } from "@/lib/portal/selectors";
+import { gradingText, scoreText } from "@/lib/portal/selectors";
 import type { Assignment, FeedbackFile, Submission } from "@/lib/portal/types";
 import { AutoTextarea, Btn, Label, labelCls } from "./ui";
 import { Ring } from "./charts";
@@ -466,5 +466,19 @@ export function LastTargets({ items, reflection, title }: { items: string[]; ref
       )}
       {reflection && <p className="mt-3 text-[15px] italic leading-relaxed text-navy">Your next step: &ldquo;{reflection}&rdquo;</p>}
     </div>
+  );
+}
+
+/** "The task · 20 marks  show": the brief, folded away until asked for (plus a question paper or questions). */
+export function TaskDetails({ a, children }: { a: Assignment; children?: React.ReactNode }) {
+  return (
+    <details className="group rounded-2xl bg-navy/[0.04] p-4">
+      <summary className="cursor-pointer list-none text-[13px] font-semibold text-navy">
+        The task · {gradingText(a)}{" "}
+        <span className="font-normal underline decoration-gold decoration-2 underline-offset-4 group-open:hidden">show</span>
+      </summary>
+      <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-navy">{a.brief}</p>
+      {children}
+    </details>
   );
 }

@@ -4,8 +4,8 @@
  */
 import { cohortOf, courseOf, isLate, isScored, submissionFor } from "./selectors";
 import type { DB, Student } from "./types";
+import { DAY } from "./format";
 
-const DAY = 86_400_000;
 
 export type Flag = { kind: "attendance" | "missing" | "falling"; text: string };
 

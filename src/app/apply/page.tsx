@@ -36,10 +36,13 @@ const labelCls =
 const selectCls = `${fieldCls} [&:has(option[value='']:checked)]:text-navy/55`;
 
 /**
- * Submits silently into a hidden Google Form. Responses collect in the linked
- * Google Form / Sheet. Google's no-CORS endpoint returns an opaque response, so
- * we POST with mode "no-cors" and treat a completed request as success.
+ * Applications are saved in the portal database (submit_application checks them
+ * and emails the admins); "submitted" only shows once that succeeds. A copy also
+ * goes to the Google Form so its Sheet keeps filling up; Google's reply can't be
+ * read by the browser, so that copy is best effort.
  */
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const GOOGLE_FORM_ACTION =
   "https://docs.google.com/forms/d/e/1FAIpQLScab7UEUI13PS7ibmTAWyFO-ONKF2XvycKoEMSIgOJiEEU7mg/formResponse";
 
@@ -61,6 +64,7 @@ export default function ApplyPage() {
   const reduce = useReducedMotion();
   const [submitted, setSubmitted] = useState(false);
   const [status, setStatus] = useState<"idle" | "submitting" | "error">("idle");
+  const [problem, setProblem] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
 
   // entrance / stagger variants
@@ -100,29 +104,37 @@ export default function ApplyPage() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setStatus("submitting");
-    setProgress(100);
     const form = e.currentTarget;
-    const params = new URLSearchParams();
-    for (const [field, entryId] of Object.entries(ENTRY)) {
-      const el = form.elements.namedItem(field) as
-        | HTMLInputElement
-        | HTMLSelectElement
-        | HTMLTextAreaElement
-        | null;
-      params.append(entryId, el?.value ?? "");
-    }
+    const value = (field: string) =>
+      ((form.elements.namedItem(field) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null)?.value ?? "").trim();
+    // a hidden field people never see: anything typed there is a bot
+    if (value("website")) return setSubmitted(true);
 
+    setStatus("submitting");
+    setProblem(null);
+    setProgress(100);
     try {
-      await fetch(GOOGLE_FORM_ACTION, {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/submit_application`, {
         method: "POST",
-        mode: "no-cors",
-        body: params,
+        headers: { apikey: SUPABASE_KEY ?? "", "Content-Type": "application/json" },
+        body: JSON.stringify(
+          Object.fromEntries(Object.keys(ENTRY).map((field) => [`p_${field}`, value(field) || null])),
+        ),
       });
-      setSubmitted(true);
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
+        // P0001: our own message (already applied); anything else is a field the database refused
+        setProblem(err.code === "P0001" && err.message ? err.message : "Please check your details and try again.");
+        setStatus("error");
+        return;
+      }
     } catch {
       setStatus("error");
+      return;
     }
+    const copy = new URLSearchParams(Object.entries(ENTRY).map(([field, entry]) => [entry, value(field)]));
+    fetch(GOOGLE_FORM_ACTION, { method: "POST", mode: "no-cors", body: copy }).catch(() => null);
+    setSubmitted(true);
   }
 
   return (
@@ -136,7 +148,7 @@ export default function ApplyPage() {
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-navy/60 transition-colors hover:text-gold"
+            className="-my-2.5 inline-flex items-center gap-2 py-2.5 text-sm font-medium text-navy/60 transition-colors hover:text-gold"
           >
             <ArrowLeft size={16} />
             Back to home
@@ -308,8 +320,15 @@ export default function ApplyPage() {
               <form
                 onSubmit={handleSubmit}
                 onChange={(e) => recompute(e.currentTarget)}
-                className="mt-6 space-y-6"
+                className="relative mt-6 space-y-6"
               >
+                {/* left empty by people (they never see it); bots that fill every field are ignored */}
+                <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                  <label>
+                    Website
+                    <input name="website" type="text" tabIndex={-1} autoComplete="off" />
+                  </label>
+                </div>
                 <motion.div variants={item}>
                   <label htmlFor="name" className={labelCls}>
                     Full name
@@ -447,8 +466,7 @@ export default function ApplyPage() {
 
                 {status === "error" && (
                   <p role="alert" className="text-center text-sm font-medium text-navy">
-                    Something went wrong. Please check your connection and try
-                    again in a moment.
+                    {problem ?? "Something went wrong. Please check your connection and try again in a moment."}
                   </p>
                 )}
 

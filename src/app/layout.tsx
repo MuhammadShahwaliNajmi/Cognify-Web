@@ -27,9 +27,11 @@ export const metadata: Metadata = {
     url: "https://cognifypk.com",
     siteName: "Concept Lab",
     type: "website",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Concept Lab: Master the Subject. Ace the Exam." }],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
+    images: ["/og.png"],
     title: "Concept Lab: Master the Subject. Ace the Exam.",
     description:
       "Live Economics & Business classes for ambitious O-Level, IGCSE, A-Level and IB students.",

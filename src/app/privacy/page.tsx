@@ -4,6 +4,7 @@ import { ADDRESS, COMPANY, CONTACT_EMAIL, LegalPage, type LegalSection } from "@
 export const metadata: Metadata = {
   title: "Privacy Policy · Concept Lab",
   description: `How ${COMPANY} collects, uses and protects personal information.`,
+  alternates: { canonical: "/privacy/" },
 };
 
 const SECTIONS: LegalSection[] = [

@@ -5,11 +5,10 @@ import Link from "next/link";
 import { CalendarClock, ClipboardCheck } from "lucide-react";
 import { projectSeries } from "@/lib/portal/series";
 import { workHref } from "@/lib/portal/selectors";
-import { fmtTime } from "@/lib/portal/format";
+import { DAY, fmtTime } from "@/lib/portal/format";
 import type { Assignment, DB } from "@/lib/portal/types";
 import { cn } from "@/lib/utils";
 
-const DAY = 86_400_000;
 const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const dayOf = (iso: string) => key(new Date(iso));
 

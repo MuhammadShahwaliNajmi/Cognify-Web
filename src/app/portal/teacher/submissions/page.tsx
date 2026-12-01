@@ -4,10 +4,10 @@ import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Paperclip, Send, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { classLabel, gradingText, isLate, scoreText } from "@/lib/portal/selectors";
+import { classLabel, isLate, scoreText } from "@/lib/portal/selectors";
 import { useTeacher } from "@/lib/portal/store";
 import { HOUR, fmtBytes, fmtDate, fmtDuration, fmtRelative, fmtTime } from "@/lib/portal/format";
-import { WorkAndFeedbackFiles, cleanPoint } from "@/components/portal/work";
+import { TaskDetails, WorkAndFeedbackFiles, cleanPoint } from "@/components/portal/work";
 import type { Submission } from "@/lib/portal/types";
 import {
   Avatar,
@@ -81,16 +81,11 @@ function MarkForm({ sub, onReturned }: { sub: Submission; onReturned: () => void
           </div>
         )}
 
-        <details className="group rounded-2xl bg-navy/[0.04] p-4">
-          <summary className="cursor-pointer list-none text-[13px] font-semibold text-navy">
-            The task · {gradingText(a)}{" "}
-            <span className="font-normal underline decoration-gold decoration-2 underline-offset-4 group-open:hidden">show</span>
-          </summary>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-navy">{a.brief}</p>
+        <TaskDetails a={a}>
           {db.questions[a.id] && (
             <p className="mt-3 whitespace-pre-wrap border-t border-navy/10 pt-3 text-sm leading-relaxed text-navy">{db.questions[a.id]}</p>
           )}
-        </details>
+        </TaskDetails>
 
         {(a.grading === "pass_fail" || a.grading === "complete") && (
           <Field label="Result">

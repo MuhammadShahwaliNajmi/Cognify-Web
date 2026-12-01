@@ -157,7 +157,7 @@ export function Segmented<T extends string>({
 }) {
   const id = useId();
   return (
-    <div className={cn("no-scrollbar -mx-1 overflow-x-auto border-b border-navy/10", className)}>
+    <div className={cn("portal-tabs no-scrollbar -mx-1 overflow-x-auto border-b border-navy/10", className)}>
       <div role="tablist" className="flex gap-1 px-1">
         {options.map((o) => {
           const on = o.value === value;

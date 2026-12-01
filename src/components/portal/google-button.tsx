@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { cn } from "@/lib/utils";
 import { usePortal } from "@/lib/portal/store";
-import { makeNonce } from "@/lib/portal/google-redirect";
+import { CLIENT_ID, makeNonce } from "@/lib/portal/google-redirect";
 
 /**
  * "Sign in with Google" using Google Identity Services on cognifypk.com.
@@ -17,7 +17,6 @@ import { makeNonce } from "@/lib/portal/google-redirect";
  * hash, Supabase receives the raw value and checks they match.
  */
 
-const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
 type CredentialResponse = { credential: string };
 type GoogleId = {

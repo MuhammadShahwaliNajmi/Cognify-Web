@@ -24,7 +24,7 @@ import {
   Td,
   fieldCls,
 } from "@/components/portal/ui";
-import { FeedbackPanel, LastTargets, TypedAnswer, WorkAndFeedbackFiles, WorkFile, hasFile } from "@/components/portal/work";
+import { FeedbackPanel, LastTargets, TaskDetails, TypedAnswer, WorkAndFeedbackFiles, WorkFile, hasFile } from "@/components/portal/work";
 import { WorkThread } from "@/components/portal/thread";
 
 type Tab = "todo" | "submitted" | "marked" | "all";
@@ -189,18 +189,13 @@ function Returned({ a, sub }: { a: Assignment; sub: Submission }) {
       {/* feedback first on phones */}
       <div className="min-h-0 space-y-4 md:order-2 md:overflow-y-auto md:pr-1">
         <FeedbackPanel a={a} sub={sub} now={now} />
-        <details className="group rounded-2xl bg-navy/[0.04] p-4">
-          <summary className="cursor-pointer list-none text-[13px] font-semibold text-navy">
-            The task · {gradingText(a)}{" "}
-            <span className="font-normal underline decoration-gold decoration-2 underline-offset-4 group-open:hidden">show</span>
-          </summary>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-navy">{a.brief}</p>
+        <TaskDetails a={a}>
           {a.attachmentFileId && (
             <Btn variant="outline" size="sm" className="mt-3" onClick={() => openAttachment(a.id)}>
               <Paperclip size={13} /> Question paper
             </Btn>
           )}
-        </details>
+        </TaskDetails>
       </div>
       <div className="flex min-h-0 flex-col gap-4 md:order-1 md:overflow-y-auto">
         <WorkAndFeedbackFiles key={sub.feedbackFiles.map((f) => f.id).join()} sub={sub} student className="md:flex-1" />

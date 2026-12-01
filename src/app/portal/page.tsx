@@ -144,16 +144,16 @@ export default function PortalSignIn() {
             <button
               type="button"
               onClick={() => signInWithGoogle()}
-              className="mx-auto mt-4 block text-[13px] font-medium text-navy underline decoration-gold decoration-2 underline-offset-4 hover:text-gold"
+              className="mx-auto mt-2 block py-2.5 text-[13px] font-medium text-navy underline decoration-gold decoration-2 underline-offset-4 hover:text-gold"
             >
               Other sign-in option
             </button>
-            <p className="mt-6 text-center text-[12px] text-navy">
-              <a href="/terms/" className="hover:text-gold">
+            <p className="mt-3.5 text-center text-[12px] text-navy">
+              <a href="/terms/" className="inline-block py-2.5 hover:text-gold">
                 Terms
               </a>{" "}
               ·{" "}
-              <a href="/privacy/" className="hover:text-gold">
+              <a href="/privacy/" className="inline-block py-2.5 hover:text-gold">
                 Privacy
               </a>
             </p>
@@ -167,7 +167,7 @@ export default function PortalSignIn() {
         </p>
       )}
 
-      <Link href="/" className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-white/85 transition-colors hover:text-gold">
+      <Link href="/" className="mt-3.5 inline-flex items-center gap-2 py-2.5 text-sm font-medium text-white/85 transition-colors hover:text-gold">
         <ArrowLeft size={16} />
         Back to website
       </Link>

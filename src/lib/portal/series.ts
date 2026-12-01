@@ -1,4 +1,5 @@
 /** Repeating classes (Google-Calendar-style series): rules, wording and the classes far ahead. */
+import { dateInput } from "./format";
 import { cohortOf } from "./selectors";
 import type { DB, Session } from "./types";
 
@@ -21,8 +22,8 @@ export type Rule = {
   endsOn: string | null;
 };
 
-const pad = (n: number) => String(n).padStart(2, "0");
-export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** "2026-12-01" in local time */
+export const ymd = dateInput;
 const atNoon = (day: string) => new Date(`${day}T12:00`);
 const addDays = (day: string, n: number) => {
   const d = atNoon(day);

@@ -7,7 +7,7 @@
  * we exchange it with Supabase via signInWithIdToken, exactly like the popup button.
  */
 
-const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+export const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 const KEY = "cl-google-redirect";
 
 export async function makeNonce(): Promise<[raw: string, hashed: string]> {
