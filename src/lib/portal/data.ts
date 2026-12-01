@@ -96,6 +96,7 @@ export type Snapshot = {
     grading?: Grading | null;
     proctor_camera?: boolean;
     proctor_screen?: boolean;
+    retakes?: number | null;
     attachment_url: string | null;
     attachment_file_id: string | null;
     attachment_name: string | null;
@@ -113,6 +114,7 @@ export type Snapshot = {
     answer_text: string | null;
     note: string | null;
     submitted_at: string;
+    hand_ins?: number;
     // from feedback; all null until the work is marked
     marks: number | null;
     feedback: string | null;
@@ -135,7 +137,7 @@ export type Snapshot = {
     status: "pending" | "approved" | "declined";
     created_at: string;
   }[]; // timed assessments (also: assignments.time_limit_min, submissions.answer_text / mime_type)
-  attempts: { assignment_id: Id; member_id: Id; started_at: string; ends_at: string }[];
+  attempts: { assignment_id: Id; member_id: Id; started_at: string; ends_at: string; attempt_no?: number }[];
   questions: { assignment_id: Id; body: string }[];
 };
 
@@ -201,6 +203,7 @@ export function toPortal(all: Snapshot): Portal {
       assignmentId: id(s.assignment_id),
       studentId: id(s.member_id),
       submittedAt: s.submitted_at,
+      handIns: s.hand_ins ?? 1,
       fileName: s.file_name ?? "",
       fileSize: fmtBytes(s.file_size),
       filePath: s.file_path ?? undefined,
@@ -359,12 +362,14 @@ export function toPortal(all: Snapshot): Portal {
         timeLimitMin: a.time_limit_min ?? undefined,
         proctorCamera: !!a.proctor_camera,
         proctorScreen: !!a.proctor_screen,
+        retakes: a.retakes ?? null,
       })),
       attempts: snap.attempts.map((t) => ({
         assignmentId: id(t.assignment_id),
         studentId: id(t.member_id),
         startedAt: t.started_at,
         endsAt: t.ends_at,
+        attemptNo: t.attempt_no ?? 1,
       })),
       questions: Object.fromEntries(snap.questions.map((q) => [id(q.assignment_id), q.body])),
       announcements: snap.announcements.map((a) => ({

@@ -170,10 +170,12 @@ export type Assignment = {
   /** timed assessments: the student's camera stays on / their whole screen is shared while it runs */
   proctorCamera?: boolean;
   proctorScreen?: boolean;
+  /** timed: extra attempts the student may start (none if unset); otherwise: extra hand-ins (unlimited if unset) */
+  retakes?: number | null;
 };
 
 /** A student's run at a timed assessment. */
-export type Attempt = { assignmentId: string; studentId: string; startedAt: string; endsAt: string };
+export type Attempt = { assignmentId: string; studentId: string; startedAt: string; endsAt: string; /** 1, then 2… for retakes */ attemptNo: number };
 
 export type Submission = {
   id: string;
@@ -187,6 +189,8 @@ export type Submission = {
   mimeType?: string;
   answerText?: string; // typed answer (assessments)
   note?: string;
+  /** how many times it was handed in (1 = once) */
+  handIns: number;
   status: "submitted" | "marked";
   marks?: number;
   feedback?: string;

@@ -42,7 +42,7 @@ export default function StudentDashboard() {
       (a) =>
         a.cohortId === me.cohortId &&
         !mine.some((x) => x.assignmentId === a.id) &&
-        (!a.timeLimitMin || ["upcoming", "missed", "in-progress", "grace"].includes(assessmentState(db, a, me.id, now))),
+        (!a.timeLimitMin || ["upcoming", "missed", "in-progress", "grace", "time-up"].includes(assessmentState(db, a, me.id, now))),
     )
     .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime());
   const notices = db.announcements.filter((a) => !a.cohortId || a.cohortId === me.cohortId).slice(0, 3);

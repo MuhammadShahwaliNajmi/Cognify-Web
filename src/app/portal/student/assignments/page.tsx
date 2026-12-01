@@ -4,7 +4,7 @@ import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, CheckCircle2, Clock, FileText, Paperclip, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { gradingText, isLate, scoreText, submissionFor } from "@/lib/portal/selectors";
+import { gradingText, isLate, resubmitsLeft, scoreText, submissionFor } from "@/lib/portal/selectors";
 import { useStudent } from "@/lib/portal/store";
 import { HOUR, MB, fmtBytes, fmtDate, fmtDuration, fmtRelative, fmtTime } from "@/lib/portal/format";
 import { isPhoto, photosToPdf } from "@/lib/portal/photos-pdf";
@@ -303,9 +303,9 @@ function Pending({ a, sub }: { a: Assignment; sub?: Submission }) {
         <div className="mt-6">
           <div className="flex items-center justify-between gap-3">
             <Label>Your submission</Label>
-            {!replacing && !parent && (
+            {!replacing && !parent && resubmitsLeft(a, sub) > 0 && (
               <Btn variant="ghost" size="sm" onClick={() => setReplacing(true)}>
-                Replace
+                Replace{Number.isFinite(resubmitsLeft(a, sub)) && ` (${resubmitsLeft(a, sub)} left)`}
               </Btn>
             )}
           </div>

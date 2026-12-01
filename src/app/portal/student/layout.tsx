@@ -14,7 +14,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   ).length;
   // timed assessments still to start (overdue ones too), or running now
   const tests = auth
-    ? mine.filter((a) => a.timeLimitMin && ["upcoming", "missed", "in-progress", "grace"].includes(assessmentState(db, a, auth.userId, now))).length
+    ? mine.filter((a) => a.timeLimitMin && ["upcoming", "missed", "in-progress", "grace", "time-up"].includes(assessmentState(db, a, auth.userId, now))).length
     : 0;
   const unread = db.submissions.filter((x) => x.studentId === auth?.userId && x.status === "marked" && !x.seenAt).length;
   const fresh = db.announcements.filter((a) => (!a.cohortId || a.cohortId === cohortId) && now - new Date(a.at).getTime() < 3 * DAY).length;

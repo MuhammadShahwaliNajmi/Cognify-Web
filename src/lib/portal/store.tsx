@@ -88,7 +88,7 @@ type Store = {
   /** change an assignment or assessment (a new deadline restarts its reminders) */
   updateAssignment: (
     id: string,
-    p: Pick<Assignment, "title" | "kind" | "unit" | "brief" | "dueAt" | "maxMarks" | "grading">,
+    p: Pick<Assignment, "title" | "kind" | "unit" | "brief" | "dueAt" | "maxMarks" | "grading" | "retakes">,
   ) => Promise<boolean>;
   /** attach, replace (file) or remove (null) an assignment's question paper */
   setQuestionPaper: (id: string, file: { fileId: string; name: string; mime: string } | null) => Promise<boolean>;
@@ -110,13 +110,15 @@ type Store = {
   /** teacher: change a timed assessment (questions are replaced; empty removes them) */
   updateAssessment: (
     id: string,
-    p: Pick<Assignment, "title" | "unit" | "brief" | "dueAt" | "maxMarks" | "proctorCamera" | "proctorScreen"> & {
+    p: Pick<Assignment, "title" | "unit" | "brief" | "dueAt" | "maxMarks" | "proctorCamera" | "proctorScreen" | "retakes"> & {
       timeLimitMin: number;
       questions: string;
     },
   ) => Promise<boolean>;
   /** student: start the clock (once) */
   startAssessment: (assignmentId: string) => Promise<boolean>;
+  /** student: start one of the retakes the teacher allowed (replaces the last answer) */
+  retakeAssessment: (assignmentId: string) => Promise<boolean>;
   /** teacher: let a student take an assessment again (clears their attempt, answer and camera/screen record) */
   allowRetake: (assignmentId: string, studentId: string) => Promise<boolean>;
   markWork: (id: string, m: Pick<Submission, "marks" | "feedback" | "strengths" | "improvements">) => Promise<boolean>;
@@ -517,6 +519,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
             due_at: a.dueAt,
             max_marks: a.maxMarks,
             grading: a.grading,
+            retakes: a.retakes ?? null,
             attachment_url: a.attachmentUrl || null,
             attachment_file_id: a.attachmentFileId || null,
             attachment_name: a.attachmentName || null,
@@ -539,6 +542,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
               time_limit_min: a.timeLimitMin,
               proctor_camera: !!a.proctorCamera,
               proctor_screen: !!a.proctorScreen,
+              retakes: a.retakes ?? 0,
               attachment_file_id: a.attachmentFileId || null,
               attachment_name: a.attachmentName || null,
               attachment_mime: a.attachmentMime || null,
@@ -561,6 +565,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
               time_limit_min: p.timeLimitMin,
               proctor_camera: !!p.proctorCamera,
               proctor_screen: !!p.proctorScreen,
+              retakes: p.retakes ?? 0,
             })
             .eq("id", num(id));
           if (error) return { error };
@@ -570,6 +575,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         }),
       startAssessment: (assignmentId) =>
         parent ? viewOnly() : run("Starting the assessment", (api) => api.rpc("start_assessment", { p_assignment: num(assignmentId) })),
+      retakeAssessment: (assignmentId) =>
+        parent ? viewOnly() : run("Starting the retake", (api) => api.rpc("retake_assessment", { p_assignment: num(assignmentId) })),
       allowRetake: (assignmentId, studentId) =>
         run("Allowing a retake", async (api) => {
           const cleared = await clearProctoring(api, assignmentId, studentId);
@@ -590,6 +597,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
               due_at: p.dueAt,
               max_marks: p.maxMarks,
               grading: p.grading,
+              retakes: p.retakes ?? null,
             })
             .eq("id", num(id)),
         ),

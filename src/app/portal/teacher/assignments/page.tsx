@@ -11,7 +11,7 @@ import { DAY, dateInput, fmtDate, fmtRelative, fmtTime, timeInput } from "@/lib/
 import { ASSIGNMENT_KINDS, GRADINGS, type Assignment, type AssignmentKind, type Grading } from "@/lib/portal/types";
 import { classLabel, cohortOf, gradingText, isLate, scoreText, studentsIn } from "@/lib/portal/selectors";
 import { QuestionPaperField } from "@/components/portal/work";
-import { GroupStatus, GroupWorkList, groupScore, groupWork } from "@/components/portal/group-work";
+import { GroupStatus, GroupWorkList, groupScore, groupWork, workStage } from "@/components/portal/group-work";
 import {
   Btn,
   EmptyRow,
@@ -54,6 +54,8 @@ function AssignmentForm({
     date: dateInput(due ?? new Date(Date.now() + 7 * DAY)),
     time: due ? timeInput(due) : "23:59",
     maxMarks: String(src?.maxMarks ?? 20),
+    // how many times work can be handed in again ("" = as often as they like until it's marked)
+    retakes: src?.retakes == null ? "" : String(src.retakes),
   });
   const [deleting, setDeleting] = useState(false);
   // a new assignment can go to several students at once
@@ -122,6 +124,17 @@ function AssignmentForm({
           />
         </Field>
       )}
+      <Field label="Resubmissions">
+        <select value={f.retakes} onChange={(e) => set("retakes", e.target.value)} className={cn(fieldCls, "sm:max-w-[22rem]")}>
+          <option value="">Any number until it&apos;s marked</option>
+          <option value="0">None (hand in once)</option>
+          {["1", "2", "3", "4", "5"].map((n) => (
+            <option key={n} value={n}>
+              {n} {n === "1" ? "resubmission" : "resubmissions"}
+            </option>
+          ))}
+        </select>
+      </Field>
       <Field label="Instructions (optional)">
         <textarea value={f.brief} onChange={(e) => set("brief", e.target.value)} rows={4} className={cn(fieldCls, "resize-none")} />
       </Field>
@@ -168,6 +181,7 @@ function AssignmentForm({
               dueAt: new Date(`${f.date}T${f.time}`).toISOString(),
               maxMarks: marks,
               grading: f.grading,
+              retakes: f.retakes === "" ? null : Number(f.retakes),
             });
             setBusy(false);
             if (!saved) return;
@@ -216,6 +230,7 @@ function AssignmentForm({
                 dueAt: new Date(`${f.date}T${f.time}`).toISOString(),
                 maxMarks: marks,
                 grading: f.grading,
+                retakes: f.retakes === "" ? null : Number(f.retakes),
                 ...attachment,
               })) && saved;
           setBusy(false);
@@ -271,7 +286,7 @@ export default function TeacherAssignments() {
   const { db, now } = useTeacher();
   const router = useRouter();
   const [cohortId, setCohortId] = useState("all");
-  const [tab, setTab] = useState<"open" | "closed" | "all">("open");
+  const [tab, setTab] = useState<"open" | "closed" | "in" | "all">("open");
   const [creating, setCreating] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [copyFrom, setCopyFrom] = useState<Assignment | null>(null);
@@ -284,9 +299,12 @@ export default function TeacherAssignments() {
   const all = db.assignments
     .filter((a) => (!cohort || a.cohortId === cohort.id) && !a.timeLimitMin && db.cohorts.some((c) => c.id === a.cohortId))
     .sort((a, b) => new Date(b.dueAt).getTime() - new Date(a.dueAt).getTime());
-  const open = all.filter((a) => new Date(a.dueAt).getTime() > now).reverse();
-  const closed = all.filter((a) => new Date(a.dueAt).getTime() <= now);
-  const list = tab === "open" ? open : tab === "closed" ? closed : all;
+  // tabs by where the work is: open, past due with work missing, or handed in by everyone
+  const stage = new Map(all.map((a) => [a.id, workStage(db, a, now)]));
+  const open = all.filter((a) => stage.get(a.id) === "open").reverse();
+  const closed = all.filter((a) => stage.get(a.id) === "past");
+  const handedIn = all.filter((a) => stage.get(a.id) === "in");
+  const list = tab === "open" ? open : tab === "closed" ? closed : tab === "in" ? handedIn : all;
 
   return (
     <>
@@ -318,6 +336,7 @@ export default function TeacherAssignments() {
         options={[
           { value: "open", label: "Open", count: open.length },
           { value: "closed", label: "Past due", count: closed.length },
+          { value: "in", label: "Handed in", count: handedIn.length },
           { value: "all", label: "All", count: all.length },
         ]}
       />

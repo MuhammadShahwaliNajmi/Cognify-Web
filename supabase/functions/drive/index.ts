@@ -294,16 +294,17 @@ async function route(req: Request): Promise<Response> {
     if (body.purpose === "submission") {
       if (member.role !== "student" || !member.cohort_id) throw new HttpError(403, "Students only");
       if (size > 50 * MB) throw new HttpError(413, "Files must be under 50 MB");
-      const { data: a } = await admin.from("assignments").select("id, title, cohort_id, time_limit_min").eq("id", body.assignmentId).single();
+      const { data: a } = await admin.from("assignments").select("id, title, cohort_id, time_limit_min, retakes").eq("id", body.assignmentId).single();
       if (!a || a.cohort_id !== member.cohort_id) throw new HttpError(404, "Assignment not found");
+      const { data: done } = await admin.from("submissions").select("id, hand_ins").eq("assignment_id", a.id).eq("member_id", member.id).maybeSingle();
       if (a.time_limit_min) {
-        // timed assessment: only inside the attempt (+2 minutes' grace)
+        // timed assessment: once started; after the clock it's still accepted (marked late)
         const { data: t } = await admin.from("assessment_attempts").select("ends_at").eq("assignment_id", a.id).eq("member_id", member.id).maybeSingle();
         if (!t) throw new HttpError(403, "Start the assessment first");
-        if (Date.now() > new Date(t.ends_at).getTime() + 2 * 60_000) throw new HttpError(403, "Time is up for this assessment");
-        // submitting ends the assessment: no second hand-in
-        const { data: done } = await admin.from("submissions").select("id").eq("assignment_id", a.id).eq("member_id", member.id).maybeSingle();
+        // submitting ends the attempt: no second hand-in
         if (done) throw new HttpError(403, "This assessment has already been submitted");
+      } else if (done && a.retakes != null && done.hand_ins > a.retakes) {
+        throw new HttpError(403, "No more resubmissions are allowed for this assignment");
       }
       parent = await systemFolder(member.cohort_id, "Submissions");
       driveName = `${a.title} — ${name}`;
@@ -325,7 +326,9 @@ async function route(req: Request): Promise<Response> {
         .eq("assignment_id", a.id)
         .eq("member_id", member.id)
         .maybeSingle();
-      if (!t || Date.now() > new Date(t.ends_at).getTime() + 2 * 60_000) throw new HttpError(403, "The assessment isn't running");
+      // while the attempt is open: not handed in, and at most 3 hours past the clock (matches the database)
+      const { data: handed } = await admin.from("submissions").select("id").eq("assignment_id", a.id).eq("member_id", member.id).maybeSingle();
+      if (!t || handed || Date.now() > new Date(t.ends_at).getTime() + 3 * 3_600_000) throw new HttpError(403, "The assessment isn't running");
       let folder: string | null = t.drive_folder_id;
       if (!folder) {
         const day = new Date(t.started_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", day: "numeric", month: "short", year: "numeric" });

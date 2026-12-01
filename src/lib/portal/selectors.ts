@@ -98,9 +98,10 @@ export const isAssessment = (a: { timeLimitMin?: number }) => !!a.timeLimitMin;
 export const workHref = (a: { id: string; timeLimitMin?: number }) =>
   `/portal/student/${a.timeLimitMin ? "assessments" : "assignments"}/?open=${a.id}&back=1`;
 
-/** Grace after the clock runs out for an upload to finish (matches the database). */
+/** Grace after the clock runs out for an upload to finish; after it a hand-in counts as late (matches the database). */
 export const GRACE_MS = 2 * 60_000;
 
+/** "time-up": the clock ran out with nothing handed in; the student can still submit, late. */
 export type AssessmentState = "upcoming" | "in-progress" | "grace" | "submitted" | "marked" | "missed" | "time-up";
 
 /** Where a student is with a timed assessment, right now. */
@@ -114,7 +115,7 @@ export function assessmentState(db: DB, a: { id: string; dueAt: string }, studen
     const end = new Date(t.endsAt).getTime();
     if (now < end) return "in-progress";
     if (now < end + GRACE_MS) return "grace";
-    return sub ? "submitted" : "time-up";
+    return "time-up";
   }
   if (sub) return "submitted";
   return now <= new Date(a.dueAt).getTime() ? "upcoming" : "missed";
@@ -122,16 +123,36 @@ export function assessmentState(db: DB, a: { id: string; dueAt: string }, studen
 
 /**
  * Handed in after the deadline. A regular assignment: submitted after it was due (a replacement counts
- * from when it was replaced). A timed assessment: started after its start-by time.
+ * from when it was replaced). A timed assessment: first attempt started after its start-by time, or
+ * handed in after the clock ran out.
  */
 export function isLate(db: DB, a: { id: string; dueAt: string; timeLimitMin?: number }, sub: { studentId: string; submittedAt: string } | undefined) {
   if (!sub) return false;
   const due = new Date(a.dueAt).getTime();
   if (a.timeLimitMin) {
     const t = attemptFor(db, a.id, sub.studentId);
-    return !!t && new Date(t.startedAt).getTime() > due;
+    if (!t) return false;
+    return (t.attemptNo === 1 && new Date(t.startedAt).getTime() > due) || new Date(sub.submittedAt).getTime() > new Date(t.endsAt).getTime() + GRACE_MS;
   }
   return new Date(sub.submittedAt).getTime() > due;
+}
+
+/** Timed: handed in after the clock ran out. */
+export function overTime(db: DB, a: { id: string }, sub: { studentId: string; submittedAt: string } | undefined) {
+  const t = sub && attemptFor(db, a.id, sub.studentId);
+  return !!t && new Date(sub.submittedAt).getTime() > new Date(t.endsAt).getTime() + GRACE_MS;
+}
+
+/** Timed: retakes the student can still start themselves. */
+export function retakesLeft(db: DB, a: { id: string; retakes?: number | null }, studentId: string) {
+  const t = attemptFor(db, a.id, studentId);
+  return Math.max(0, 1 + (a.retakes ?? 0) - (t?.attemptNo ?? 0));
+}
+
+/** Assignments: further hand-ins allowed (Infinity when the teacher set no limit). */
+export function resubmitsLeft(a: { retakes?: number | null }, sub: { handIns: number } | undefined) {
+  if (a.retakes == null) return Infinity;
+  return Math.max(0, a.retakes + 1 - (sub?.handIns ?? 0));
 }
 
 /** Whole days from today to the exam date (0 = today), or null when no date / it has passed. */

@@ -3,10 +3,10 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Clock, FileText, Paperclip, Send, Timer, UploadCloud, X } from "lucide-react";
+import { ArrowLeft, Clock, FileText, Paperclip, RotateCcw, Send, Timer, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStudent } from "@/lib/portal/store";
-import { GRACE_MS, assessmentState, attemptFor, isLate, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
+import { assessmentState, attemptFor, isLate, retakesLeft, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
 import { fmtBytes, fmtClock, fmtDate, fmtDateLong, fmtRelative, fmtTime, MB } from "@/lib/portal/format";
 import { isPhoto, photosToPdf } from "@/lib/portal/photos-pdf";
 import type { Assignment } from "@/lib/portal/types";
@@ -19,18 +19,18 @@ import { WorkThread } from "@/components/portal/thread";
 const STATE_LABEL: Record<AssessmentState, string> = {
   upcoming: "Not started",
   "in-progress": "In progress",
-  grace: "Time up · submit now",
+  grace: "Time up",
   submitted: "Submitted",
   marked: "Marked",
   missed: "Overdue",
-  "time-up": "Time ran out",
+  "time-up": "Over time",
 };
 const tone = (s: AssessmentState) =>
-  s === "marked" || s === "submitted" ? "done" : s === "upcoming" || s === "missed" || s === "in-progress" || s === "grace" ? "attention" : "plain";
+  s === "marked" || s === "submitted" ? "done" : s === "upcoming" || s === "missed" || s === "in-progress" || s === "grace" || s === "time-up" ? "attention" : "plain";
 
 /* ---------------- the timed room ---------------- */
 function Room({ a }: { a: Assignment }) {
-  const { db, me, parent, startAssessment, submitWork, openAttachment, toast } = useStudent();
+  const { db, me, parent, startAssessment, retakeAssessment, submitWork, openAttachment, toast } = useStudent();
   const now = useTick(1000);
   const state = assessmentState(db, a, me.id, now);
   const attempt = attemptFor(db, a.id, me.id);
@@ -39,6 +39,7 @@ function Room({ a }: { a: Assignment }) {
 
   const [confirming, setConfirming] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [retaking, setRetaking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [file, setFile] = useState<File | null>(null);
@@ -60,18 +61,22 @@ function Room({ a }: { a: Assignment }) {
     }
   }, [key, answer]);
 
-  const live = state === "in-progress" || state === "grace";
+  // after the clock runs out they can keep going and submit; it counts as late
+  const live = state === "in-progress" || state === "grace" || state === "time-up";
+  const overtime = state === "grace" || state === "time-up";
   // camera / whole screen, when the teacher asked for them
   const proctored = isProctored(a);
   const p = useProctor(a, me.id, live && !parent);
   const { stop } = p;
   useEffect(() => {
-    if (state === "submitted" || state === "marked" || state === "time-up") stop();
+    if (state === "submitted" || state === "marked") stop();
   }, [state, stop]);
-  const paused = proctored && state === "in-progress" && !p.ready;
+  const paused = proctored && (state === "in-progress" || state === "time-up") && !p.ready;
   const noScreenHere = !!a.proctorScreen && !canShareScreen();
   const left = attempt ? new Date(attempt.endsAt).getTime() - now : 0;
-  const graceLeft = attempt ? new Date(attempt.endsAt).getTime() + GRACE_MS - now : 0;
+  const over = attempt ? now - new Date(attempt.endsAt).getTime() : 0;
+  const tries = 1 + (a.retakes ?? 0);
+  const canRetake = !parent && state === "submitted" && !!attempt && retakesLeft(db, a, me.id) > 0;
   const canSend = live && !busy && !sub && (answer.trim().length > 0 || !!file);
 
   const submit = async () => {
@@ -89,16 +94,6 @@ function Room({ a }: { a: Assignment }) {
     }
     toast("Submitted");
   };
-
-  // time's up: hand in whatever is typed or attached, so nobody loses their
-  // work by missing the button (the server accepts it for two more minutes)
-  const autoSent = useRef(false);
-  useEffect(() => {
-    if (state !== "grace" || autoSent.current) return;
-    autoSent.current = true;
-    const typed = answer.trim();
-    if (!sub && (file || typed)) void submit();
-  });
 
   return (
     <div>
@@ -118,9 +113,9 @@ function Room({ a }: { a: Assignment }) {
           {live && (
             <div className="text-right">
               <p className="text-[12px] text-white/80 font-semibold">
-                {state === "grace" ? "Time up · submitting closes in" : "Time left"}
+                {overtime ? "Over time" : "Time left"}
               </p>
-              <p className="text-[2rem] font-bold leading-none tabular-nums text-gold">{fmtClock(state === "grace" ? graceLeft : left)}</p>
+              <p className="text-[2rem] font-bold leading-none tabular-nums text-gold">{overtime ? `+${fmtClock(over)}` : fmtClock(left)}</p>
             </div>
           )}
         </div>
@@ -132,7 +127,7 @@ function Room({ a }: { a: Assignment }) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Fact label={state === "missed" ? "Was due" : "Start before"} value={`${fmtDate(a.dueAt)}, ${fmtTime(a.dueAt)}`} />
             <Fact label="Time once started" value={`${a.timeLimitMin} minutes`} />
-            <Fact label="Marks" value={String(a.maxMarks)} />
+            <Fact label={tries > 1 ? "Marks · attempts" : "Marks"} value={tries > 1 ? `${a.maxMarks} · ${tries}` : String(a.maxMarks)} />
           </div>
           {a.brief && (
             <div className="rounded-xl border-l-[3px] border-gold bg-navy/[0.04] p-5">
@@ -157,6 +152,12 @@ function Room({ a }: { a: Assignment }) {
             </Btn>
           )}
         </div>
+      )}
+
+      {live && overtime && !sub && (
+        <p className="mt-4 rounded-xl border-2 border-gold p-4 text-[15px] font-semibold text-navy">
+          Time&apos;s up. You can still submit, but it will be marked as late.
+        </p>
       )}
 
       {/* live, but the camera or screen went off: questions hidden until they're back */}
@@ -238,7 +239,7 @@ function Room({ a }: { a: Assignment }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            <Btn variant="gold" size="lg" disabled={!canSend} onClick={() => (state === "grace" ? void submit() : setFinishing(true))}>
+            <Btn variant="gold" size="lg" disabled={!canSend} onClick={() => setFinishing(true)}>
               <Send size={16} />
               {busy ? (file ? `Uploading… ${Math.round(progress * 100)}%` : "Submitting…") : "Submit"}
             </Btn>
@@ -247,18 +248,23 @@ function Room({ a }: { a: Assignment }) {
       )}
 
       {/* finished */}
-      {(state === "submitted" || state === "marked" || state === "time-up") && (
+      {(state === "submitted" || state === "marked") && (
         <div className="mt-6 space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             <Status tone={tone(state)}>{STATE_LABEL[state]}</Status>
             {isLate(db, a, sub) && <Status tone="attention">Late</Status>}
+            {attempt && tries > 1 && <Status>Attempt {attempt.attemptNo} of {tries}</Status>}
             {attempt && (
               <span className="text-sm text-navy">
                 Started {fmtDateLong(attempt.startedAt)}, {fmtTime(attempt.startedAt)}
               </span>
             )}
           </div>
-          {state === "time-up" && <p className="text-[15px] text-navy">The time ran out before anything was submitted.</p>}
+          {canRetake && (
+            <Btn variant="navy" onClick={() => setRetaking(true)}>
+              <RotateCcw size={15} /> Retake ({retakesLeft(db, a, me.id)} left)
+            </Btn>
+          )}
 
           {sub?.status === "marked" && <FeedbackPanel a={a} sub={sub} now={now} />}
           {sub && <WorkAndFeedbackFiles key={sub.feedbackFiles.map((f) => f.id).join()} sub={sub} student className="[&_.doc-frame]:h-[60vh]" />}
@@ -266,10 +272,42 @@ function Room({ a }: { a: Assignment }) {
         </div>
       )}
 
+      <Modal open={retaking} onClose={() => setRetaking(false)} title="Start a retake?">
+        <div className="space-y-5">
+          <p className="text-[15px] leading-relaxed text-navy">
+            You&apos;ll have <span className="font-semibold">{a.timeLimitMin} minutes</span> again. Your last answer will be replaced by the
+            new one.
+          </p>
+          {proctored && <ProctorChecklist a={a} p={p} />}
+          <div className="flex gap-2.5">
+            <Btn
+              variant="gold"
+              disabled={busy || !p.ready}
+              onClick={async () => {
+                setBusy(true);
+                const ok = await retakeAssessment(a.id);
+                setBusy(false);
+                setRetaking(false);
+                if (!ok) return;
+                setAnswer("");
+                setFile(null);
+                toast("Retake started. Good luck!");
+              }}
+            >
+              <RotateCcw size={15} /> {busy ? "Starting…" : "Start retake"}
+            </Btn>
+            <Btn variant="ghost" onClick={() => setRetaking(false)}>
+              Not now
+            </Btn>
+          </div>
+        </div>
+      </Modal>
+
       <Modal open={finishing} onClose={() => setFinishing(false)} title="Submit and finish?">
         <div className="space-y-5">
           <p className="text-[15px] leading-relaxed text-navy">
             Submitting ends the assessment. The timer stops and you can&apos;t change or add to your answer afterwards.
+            {overtime && " The time is up, so it will be marked as late."}
           </p>
           <div className="flex gap-2.5">
             <Btn
@@ -340,7 +378,7 @@ function Assessments() {
     .filter((a) => a.cohortId === me.cohortId && a.timeLimitMin)
     .map((a) => ({ a, state: assessmentState(db, a, me.id, now), sub: submissionFor(db, a.id, me.id) }))
     .sort((x, y) => {
-      const rank = (s: AssessmentState) => (s === "in-progress" || s === "grace" ? 0 : s === "upcoming" ? 1 : 2);
+      const rank = (s: AssessmentState) => (s === "in-progress" || s === "grace" || s === "time-up" ? 0 : s === "upcoming" ? 1 : 2);
       return rank(x.state) - rank(y.state) || new Date(x.a.dueAt).getTime() - new Date(y.a.dueAt).getTime();
     });
 

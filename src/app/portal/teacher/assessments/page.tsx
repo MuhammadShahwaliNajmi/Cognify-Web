@@ -6,7 +6,7 @@ import { Camera, Check, Monitor, Paperclip, Pencil, PenLine, Plus, RotateCcw, Tr
 import { cn } from "@/lib/utils";
 import { useTeacher } from "@/lib/portal/store";
 import { uploadFile } from "@/lib/portal/storage";
-import { assessmentState, attemptFor, classLabel, cohortOf, isLate, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
+import { assessmentState, attemptFor, classLabel, cohortOf, isLate, overTime, submissionFor, type AssessmentState } from "@/lib/portal/selectors";
 import { DAY, dateInput, fmtDate, fmtDuration, fmtTime, timeInput } from "@/lib/portal/format";
 import type { Assignment, Student } from "@/lib/portal/types";
 import {
@@ -26,7 +26,7 @@ import {
   fieldCls,
 } from "@/components/portal/ui";
 import { StudentCell } from "@/components/portal/student-cell";
-import { GroupStatus, GroupWorkList, groupScore, groupWork } from "@/components/portal/group-work";
+import { GroupStatus, GroupWorkList, groupScore, groupWork, workStage } from "@/components/portal/group-work";
 import { QuestionPaperField, TypedAnswer, WorkFile, hasFile } from "@/components/portal/work";
 import { ProctorRecord, isProctored, proctorLabel } from "@/components/portal/proctor";
 
@@ -37,10 +37,10 @@ const STATE_LABEL: Record<AssessmentState, string> = {
   submitted: "To mark",
   marked: "Marked",
   missed: "Overdue",
-  "time-up": "No answer",
+  "time-up": "Over time",
 };
 const tone = (s: AssessmentState) =>
-  s === "marked" ? "done" : s === "submitted" || s === "in-progress" || s === "grace" ? "attention" : "plain";
+  s === "marked" ? "done" : s === "submitted" || s === "in-progress" || s === "grace" || s === "time-up" ? "attention" : "plain";
 
 /** an on/off setting shown as a pill switch */
 function Toggle({
@@ -104,6 +104,7 @@ function AssessmentForm({
     maxMarks: String(editing?.maxMarks ?? 20),
     camera: !!editing?.proctorCamera,
     screen: !!editing?.proctorScreen,
+    retakes: String(editing?.retakes ?? 0),
   });
   const [deleting, setDeleting] = useState(false);
   // a new assessment can go to several students at once
@@ -175,6 +176,15 @@ function AssessmentForm({
           />
         </Field>
       </div>
+      <Field label="Retakes the student can start themselves">
+        <select value={f.retakes} onChange={(e) => set("retakes", e.target.value)} className={fieldCls}>
+          {["0", "1", "2", "3", "4", "5"].map((n) => (
+            <option key={n} value={n}>
+              {n === "0" ? "None (one attempt)" : `${n} (${Number(n) + 1} attempts in all)`}
+            </option>
+          ))}
+        </select>
+      </Field>
       <div>
         <p className="block text-[13px] font-semibold text-navy">While the student takes it</p>
         <div className="mt-2 flex flex-wrap gap-2.5">
@@ -230,6 +240,7 @@ function AssessmentForm({
               questions: f.questions,
               proctorCamera: f.camera,
               proctorScreen: f.screen,
+              retakes: Number(f.retakes),
             });
             setBusy(false);
             if (!saved) return;
@@ -268,6 +279,7 @@ function AssessmentForm({
                 questions: f.questions,
                 proctorCamera: f.camera,
                 proctorScreen: f.screen,
+                retakes: Number(f.retakes),
                 ...attachment,
               })) && saved;
           setBusy(false);
@@ -331,6 +343,11 @@ function AttemptDetail({ a, student, onClose }: { a: Assignment; student: Studen
         <Status tone={tone(state)}>{student ? STATE_LABEL[state] : "No student yet"}</Status>
         {isLate(db, a, sub) && <Status tone="attention">Late</Status>}
         <Status>{a.timeLimitMin} min</Status>
+        {attempt && (a.retakes ?? 0) > 0 && (
+          <Status>
+            Attempt {attempt.attemptNo} of {1 + (a.retakes ?? 0)}
+          </Status>
+        )}
         <Status>
           Start before {fmtDate(a.dueAt)}, {fmtTime(a.dueAt)}
         </Status>
@@ -347,7 +364,7 @@ function AttemptDetail({ a, student, onClose }: { a: Assignment; student: Studen
           <div>
             <dt className="text-[12px] text-navy font-semibold">Submitted</dt>
             <dd className="mt-1 text-sm font-semibold text-navy">
-              {sub ? `${fmtTime(sub.submittedAt)}${late ? " (grace period)" : ""}` : "—"}
+              {sub ? `${fmtTime(sub.submittedAt)}${overTime(db, a, sub) ? " (over time)" : late ? " (grace period)" : ""}` : "—"}
             </dd>
           </div>
           <div>
@@ -453,10 +470,13 @@ export default function TeacherAssessments() {
     return a ? { a, student: db.students.find((s) => s.id === sid) } : undefined;
   })();
   // same filters as Assignments (marking lives in Submissions)
-  const [tab, setTab] = useState<"open" | "closed" | "all">("open");
-  const upcoming = rows.filter((r) => new Date(r.a.dueAt).getTime() > now).reverse();
-  const past = rows.filter((r) => new Date(r.a.dueAt).getTime() <= now);
-  const shown = tab === "open" ? upcoming : tab === "closed" ? past : rows;
+  // tabs by where the work is: still open, past due with work missing, or handed in
+  const [tab, setTab] = useState<"open" | "closed" | "in" | "all">("open");
+  const stage = new Map(rows.map((r) => [r.a.id, workStage(db, r.a, now)]));
+  const upcoming = rows.filter((r) => stage.get(r.a.id) === "open").reverse();
+  const past = rows.filter((r) => stage.get(r.a.id) === "past");
+  const handedIn = rows.filter((r) => stage.get(r.a.id) === "in");
+  const shown = tab === "open" ? upcoming : tab === "closed" ? past : tab === "in" ? handedIn : rows;
 
   return (
     <>
@@ -484,7 +504,8 @@ export default function TeacherAssessments() {
         className="mb-4"
         options={[
           { value: "open", label: "Upcoming", count: upcoming.length },
-          { value: "closed", label: "Past", count: past.length },
+          { value: "closed", label: "Past due", count: past.length },
+          { value: "in", label: "Handed in", count: handedIn.length },
           { value: "all", label: "All", count: rows.length },
         ]}
       />

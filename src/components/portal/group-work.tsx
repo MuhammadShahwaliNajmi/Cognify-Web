@@ -27,14 +27,22 @@ export function groupWork(db: DB, a: Assignment, now: number): MemberWork[] {
     });
 }
 
+/** For the teacher's tabs: still open, past due with work missing, or handed in by everyone. */
+export function workStage(db: DB, a: Assignment, now: number): "open" | "past" | "in" {
+  const work = groupWork(db, a, now);
+  if (work.length && work.every((w) => !!w.sub)) return "in";
+  const running = work.some((w) => w.state === "in-progress" || w.state === "grace" || w.state === "time-up");
+  return running || new Date(a.dueAt).getTime() > now ? "open" : "past";
+}
+
 /** One line for a group's row: what needs the teacher first, then how far the group has got. */
 export function GroupStatus({ work }: { work: MemberWork[] }) {
   const n = work.length;
   const count = (...s: MemberWork["state"][]) => work.filter((w) => s.includes(w.state)).length;
   const toMark = count("handed-in", "submitted");
   const done = count("returned", "marked");
-  const missing = count("missing", "missed", "time-up");
-  const running = count("in-progress", "grace");
+  const missing = count("missing", "missed");
+  const running = count("in-progress", "grace", "time-up");
   const late = work.filter((w) => w.late).length;
   if (!n) return <Status>No students yet</Status>;
   return (
@@ -46,7 +54,7 @@ export function GroupStatus({ work }: { work: MemberWork[] }) {
         <Status tone="done">All returned</Status>
       ) : (
         <span className="text-[13px] text-navy">
-          {n - count("todo", "upcoming", "missing", "missed", "time-up")} of {n} handed in
+          {count("handed-in", "submitted", "returned", "marked")} of {n} handed in
           {missing > 0 ? ` · ${missing} overdue` : ""}
         </span>
       )}
@@ -75,7 +83,7 @@ const LABEL: Record<MemberWork["state"], string> = {
   submitted: "To mark",
   marked: "Marked",
   missed: "Overdue",
-  "time-up": "No answer",
+  "time-up": "Over time",
 };
 const TONE = (s: MemberWork["state"]) =>
   s === "returned" || s === "marked"
