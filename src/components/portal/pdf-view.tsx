@@ -17,6 +17,22 @@ function pdfjs() {
   return loader;
 }
 
+/** Start loading pdf.js ahead of time (before the first PDF is opened). */
+export const warmPdf = () => void pdfjs().catch(() => (loader = null));
+
+const bytes = new Map<string, Promise<ArrayBuffer>>();
+/** A PDF's bytes, fetched once per link (the last few are kept, so going back and forth is instant). */
+export function pdfBytes(url: string) {
+  let got = bytes.get(url);
+  if (!got) {
+    got = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))));
+    got.catch(() => bytes.delete(url));
+    bytes.set(url, got);
+    if (bytes.size > 6) bytes.delete(bytes.keys().next().value!);
+  }
+  return got;
+}
+
 /** One page: drawn when it scrolls near view, at the screen's sharpness. */
 function Page({ doc, n, width, ratio }: { doc: Doc; n: number; width: number; ratio: number }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -78,23 +94,25 @@ export function PdfView({ url, title, className, onFail }: { url: string; title:
     let live = true;
     let loaded: Doc | null = null;
     setDoc(null);
-    pdfjs()
+    // the reader and the file load side by side
+    Promise.all([pdfjs(), pdfBytes(url)])
+      // a copy: pdf.js hands its buffer to the worker, and the cached one stays usable
       // isEvalSupported off: a crafted font in an uploaded PDF can't run code (CVE-2024-4367)
-      .then((m) => m.getDocument({ url, disableRange: true, disableStream: true, isEvalSupported: false }).promise)
+      .then(([m, data]) => m.getDocument({ data: data.slice(0), isEvalSupported: false }).promise)
       .then(async (d) => {
         loaded = d;
-        // page shapes first, so the scroll height is right before anything is drawn
-        const shapes = await Promise.all(
-          Array.from({ length: d.numPages }, (_, i) =>
-            d.getPage(i + 1).then((p) => {
-              const v = p.getViewport({ scale: 1 });
-              return v.height / v.width;
-            }),
-          ),
-        );
+        const shape = (n: number) =>
+          d.getPage(n).then((p) => {
+            const v = p.getViewport({ scale: 1 });
+            return v.height / v.width;
+          });
+        // show as soon as page 1 is read (the rest assumed the same shape), then correct the shapes
+        const first = await shape(1);
         if (!live) return;
-        setRatios(shapes);
+        setRatios(Array(d.numPages).fill(first));
         setDoc(d);
+        const shapes = await Promise.all(Array.from({ length: d.numPages }, (_, i) => (i ? shape(i + 1) : first)));
+        if (live) setRatios(shapes);
       })
       .catch(() => live && failed.current());
     return () => {

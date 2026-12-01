@@ -10,7 +10,7 @@ import { gradingText, scoreText } from "@/lib/portal/selectors";
 import type { Assignment, FeedbackFile, Submission } from "@/lib/portal/types";
 import { AutoTextarea, Btn, Label, labelCls } from "./ui";
 import { Ring } from "./charts";
-import { PdfView } from "./pdf-view";
+import { PdfView, pdfBytes, warmPdf } from "./pdf-view";
 
 /* ------------------------------------------------------------------ */
 /* Files, shown inside the portal                                       */
@@ -33,6 +33,37 @@ export const cleanPoint = (s: string) =>
 
 type FileLike = { key: string; name: string; size?: string; mime?: string; link: (download: boolean) => Promise<string> };
 
+/** Viewing links last an hour; reuse one for 50 minutes so reopening a file skips a round trip. */
+const links = new Map<string, { at: number; url: Promise<string> }>();
+function viewLink(file: FileLike) {
+  const hit = links.get(file.key);
+  if (hit && Date.now() - hit.at < 50 * 60_000) return hit.url;
+  const url = file.link(false);
+  url.catch(() => links.delete(file.key));
+  links.set(file.key, { at: Date.now(), url });
+  return url;
+}
+
+/** Fetch a file ahead of time (the next student's work), so it opens at once. */
+function prefetch(file: FileLike) {
+  const kind = previewKind(file.mime, file.name);
+  if (kind !== "pdf" && kind !== "image") return;
+  viewLink(file)
+    .then((u) => {
+      if (kind === "pdf") return pdfBytes(u);
+      new Image().src = u;
+    })
+    .catch(() => undefined);
+}
+
+/** Teacher: get the work a student handed in ready before it's opened. */
+export const prefetchWork = (sub: Submission | undefined) => {
+  if (sub && hasFile(sub)) {
+    warmPdf();
+    prefetch(workFile(sub));
+  }
+};
+
 /** Any stored file: PDFs and photos open in place; other files download. */
 export function FileView({ file, className, fill }: { file: FileLike; className?: string; fill?: boolean }) {
   const { toast } = usePortal();
@@ -45,9 +76,9 @@ export function FileView({ file, className, fill }: { file: FileLike; className?
     setUrl(null);
     setFailed(false);
     if (!viewable) return;
+    if (kind === "pdf") warmPdf();
     let live = true;
-    file
-      .link(false)
+    viewLink(file)
       .then((u) => live && setUrl(u))
       .catch(() => live && setFailed(true));
     return () => {
@@ -59,7 +90,7 @@ export function FileView({ file, className, fill }: { file: FileLike; className?
   const go = async (download: boolean) => {
     const tab = download ? null : window.open("", "_blank");
     try {
-      const u = download ? await file.link(true) : (url ?? (await file.link(false)));
+      const u = download ? await file.link(true) : (url ?? (await viewLink(file)));
       if (tab) tab.location.href = u;
       else window.location.href = u;
     } catch (e) {

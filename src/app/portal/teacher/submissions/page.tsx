@@ -1,13 +1,13 @@
 "use client";
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Paperclip, Send, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { classLabel, isLate, scoreText } from "@/lib/portal/selectors";
 import { useTeacher } from "@/lib/portal/store";
 import { HOUR, fmtBytes, fmtDate, fmtDuration, fmtRelative, fmtTime } from "@/lib/portal/format";
-import { TaskDetails, WorkAndFeedbackFiles, cleanPoint } from "@/components/portal/work";
+import { TaskDetails, WorkAndFeedbackFiles, cleanPoint, prefetchWork } from "@/components/portal/work";
 import type { Submission } from "@/lib/portal/types";
 import {
   Avatar,
@@ -283,6 +283,11 @@ function Submissions() {
   const at = open ? list.findIndex((x) => x.id === open.id) : -1;
   const prev = at > 0 ? list[at - 1] : null;
   const next = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
+  // the neighbours' work loads in the background, so the arrows open it at once
+  useEffect(() => {
+    prefetchWork(next ?? undefined);
+    prefetchWork(prev ?? undefined);
+  }, [next?.id, prev?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => {
     setOpenId(null);
     // opened from another page: go back there; opened from an email link: stay on Submissions
