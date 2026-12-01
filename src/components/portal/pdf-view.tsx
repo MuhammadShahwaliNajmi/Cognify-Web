@@ -79,7 +79,8 @@ export function PdfView({ url, title, className, onFail }: { url: string; title:
     let loaded: Doc | null = null;
     setDoc(null);
     pdfjs()
-      .then((m) => m.getDocument({ url, disableRange: true, disableStream: true }).promise)
+      // isEvalSupported off: a crafted font in an uploaded PDF can't run code (CVE-2024-4367)
+      .then((m) => m.getDocument({ url, disableRange: true, disableStream: true, isEvalSupported: false }).promise)
       .then(async (d) => {
         loaded = d;
         // page shapes first, so the scroll height is right before anything is drawn
