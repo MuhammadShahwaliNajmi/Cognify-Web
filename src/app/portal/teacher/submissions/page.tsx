@@ -244,7 +244,7 @@ function ReturnFiles({ sub }: { sub: Submission }) {
         ref={input}
         type="file"
         multiple
-        className="sr-only"
+        className="sr-only" tabIndex={-1} aria-hidden="true"
         accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic,.xlsx,.pptx"
         onChange={(e) => {
           add(Array.from(e.target.files ?? []));

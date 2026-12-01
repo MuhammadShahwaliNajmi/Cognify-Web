@@ -314,7 +314,7 @@ export default function ApplyPage() {
                   <label htmlFor="name" className={labelCls}>
                     Full name
                   </label>
-                  <input id="name" name="name" type="text" autoComplete="name" required className={fieldCls} placeholder="Adam Smith" />
+                  <input id="name" name="name" type="text" autoComplete="name" required maxLength={100} className={fieldCls} placeholder="Adam Smith" />
                 </motion.div>
 
                 <motion.div variants={item} className="grid grid-cols-1 gap-6 sm:grid-cols-2">
@@ -322,13 +322,24 @@ export default function ApplyPage() {
                     <label htmlFor="email" className={labelCls}>
                       Email
                     </label>
-                    <input id="email" name="email" type="email" autoComplete="email" required className={fieldCls} placeholder="AdamSmith@gmail.com" />
+                    <input id="email" name="email" type="email" autoComplete="email" required maxLength={120} className={fieldCls} placeholder="AdamSmith@gmail.com" />
                   </div>
                   <div>
                     <label htmlFor="phone" className={labelCls}>
                       WhatsApp number
                     </label>
-                    <input id="phone" name="phone" type="tel" autoComplete="tel" className={fieldCls} placeholder="+92 XXX XXXXXXX" />
+                    <input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      inputMode="tel"
+                      pattern="\+?[\d \(\)\-]{7,20}"
+                      title="A phone number, e.g. +92 300 1234567"
+                      maxLength={20}
+                      className={fieldCls}
+                      placeholder="+92 XXX XXXXXXX"
+                    />
                   </div>
                 </motion.div>
 
@@ -370,7 +381,7 @@ export default function ApplyPage() {
                     <label htmlFor="level" className={labelCls}>
                       Current year or grade
                     </label>
-                    <input id="level" name="level" type="text" className={fieldCls} placeholder="A2" />
+                    <input id="level" name="level" type="text" maxLength={40} className={fieldCls} placeholder="A2" />
                   </div>
                   <div>
                     <label htmlFor="plan" className={labelCls}>
@@ -410,6 +421,7 @@ export default function ApplyPage() {
                     Anything else we should know? (optional)
                   </label>
                   <textarea
+                    maxLength={2000}
                     id="message"
                     name="message"
                     rows={4}

@@ -96,7 +96,7 @@ function SubmitForm({ a, replacing, onDone }: { a: Assignment; replacing?: boole
         type="file"
         accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic"
         multiple
-        className="sr-only"
+        className="sr-only" tabIndex={-1} aria-hidden="true"
         onChange={(e) => {
           pick(e.target.files);
           e.target.value = "";

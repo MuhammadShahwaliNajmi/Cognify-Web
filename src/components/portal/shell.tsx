@@ -13,7 +13,7 @@ import { Avatar } from "./ui";
 
 /** A top tab. With `children` it groups related pages (e.g. Tasks → Assignments, Assessments) under one tab. */
 export type NavItem = { href: string; label: string; badge?: number; children?: NavItem[] };
-export type MenuLink = { href: string; label: string };
+type MenuLink = { href: string; label: string };
 
 const norm = (p: string) => (p.length > 1 ? p.replace(/\/$/, "") : p);
 

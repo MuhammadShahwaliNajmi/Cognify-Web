@@ -81,8 +81,8 @@ export function minutesBetween(start: string, end: string) {
 }
 
 /** Shortest and longest class the portal accepts (matches the database). */
-export const CLASS_MIN = 5;
-export const CLASS_MAX = 720;
+const CLASS_MIN = 5;
+const CLASS_MAX = 720;
 export const classLengthOk = (min: number) => min >= CLASS_MIN && min <= CLASS_MAX;
 export const fmtLength = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`);
 

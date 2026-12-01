@@ -34,7 +34,7 @@ export const connectStorage = async () => {
 };
 
 export type Uploaded = { id: string; name: string; mimeType: string; size: number };
-export type UploadTarget =
+type UploadTarget =
   | { purpose: "resource"; cohortId: string; folderId?: string | null }
   | { purpose: "assignment"; cohortId: string }
   | { purpose: "submission"; assignmentId: string }

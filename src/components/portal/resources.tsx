@@ -300,7 +300,7 @@ export function FileBrowser({ cohortId, rootLabel, teacher = false }: { cohortId
               ref={input}
               type="file"
               multiple
-              className="sr-only"
+              className="sr-only" tabIndex={-1} aria-hidden="true"
               onChange={(e) => {
                 if (e.target.files?.length) upload(e.target.files);
                 e.target.value = "";

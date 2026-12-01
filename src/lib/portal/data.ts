@@ -108,7 +108,6 @@ export type Snapshot = {
     member_id: Id;
     file_name: string | null;
     file_size: number | null;
-    file_path: string | null;
     drive_file_id: string | null;
     mime_type?: string | null;
     answer_text: string | null;
@@ -126,7 +125,6 @@ export type Snapshot = {
     feedback_files?: { id: Id; name: string; mime: string | null; size: number | null }[];
   }[];
   announcements: { id: Id; cohort_id: Id | null; title: string; body: string; created_at: string }[];
-  mastery: { member_id: Id; unit: string; strand: Strand; score: number; fix: string }[];
   requests: {
     id: Id;
     session_id: Id;
@@ -206,7 +204,6 @@ export function toPortal(all: Snapshot): Portal {
       handIns: s.hand_ins ?? 1,
       fileName: s.file_name ?? "",
       fileSize: fmtBytes(s.file_size),
-      filePath: s.file_path ?? undefined,
       driveFileId: s.drive_file_id ?? undefined,
       mimeType: s.mime_type ?? undefined,
       answerText: s.answer_text ?? undefined,
@@ -237,9 +234,8 @@ export function toPortal(all: Snapshot): Portal {
   // only work marked out of a total feeds the trend and topic scores (not pass/fail, complete or feedback only)
   const maxMarks = new Map(snap.assignments.filter((a) => (a.grading ?? "marks") === "marks").map((a) => [id(a.id), a.max_marks]));
   const unitOf = new Map(snap.assignments.map((a) => [id(a.id), { unit: a.unit, strand: a.strand }]));
-  /** topic scores from marked work (average % per topic, latest "next step" as what to work on);
-   *  a teacher's own entry for a topic replaces it */
-  const topics = (studentId: string, own: Progress["mastery"]) => {
+  /** topic scores from marked work (average % per topic, latest "next step" as what to work on) */
+  const topics = (studentId: string): Progress["mastery"] => {
     const by = new Map<string, { strand: Strand; pcts: number[]; fix: string; at: number }>();
     for (const x of submissions) {
       if (x.studentId !== studentId || !counts(x)) continue;
@@ -256,11 +252,12 @@ export function toPortal(all: Snapshot): Portal {
       }
       by.set(unit, t);
     }
-    const mine = new Set(own.map((m) => m.unit.toLowerCase()));
-    const derived = Array.from(by.entries())
-      .filter(([unit]) => !mine.has(unit.toLowerCase()))
-      .map(([unit, t]) => ({ unit, strand: t.strand, score: Math.round(t.pcts.reduce((a, b) => a + b, 0) / t.pcts.length), fix: t.fix }));
-    return [...own, ...derived];
+    return Array.from(by.entries()).map(([unit, t]) => ({
+      unit,
+      strand: t.strand,
+      score: Math.round(t.pcts.reduce((a, b) => a + b, 0) / t.pcts.length),
+      fix: t.fix,
+    }));
   };
   const progress: Progress[] = students.map((st) => ({
     studentId: st.id,
@@ -271,10 +268,7 @@ export function toPortal(all: Snapshot): Portal {
         const max = maxMarks.get(x.assignmentId);
         return { label: shortDate(x.markedAt!), pct: max ? Math.round(((x.marks ?? 0) / max) * 100) : 0 };
       }),
-    mastery: topics(
-      st.id,
-      snap.mastery.filter((m) => id(m.member_id) === st.id).map((m) => ({ unit: m.unit, strand: m.strand, score: m.score, fix: m.fix })),
-    ),
+    mastery: topics(st.id),
   }));
 
   const mine = snap.members.find((m) => m.id === snap.me);

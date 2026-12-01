@@ -152,7 +152,7 @@ function GroupMembers({ cohortId }: { cohortId: string }) {
  * The two choices for a student: turn their portal access off or back on (everything is kept),
  * or delete them and everything about them for good (asks first).
  */
-export function AccessControls({ s, compact = false, onDeleted }: { s: Student; compact?: boolean; onDeleted?: () => void }) {
+function AccessControls({ s, compact = false, onDeleted }: { s: Student; compact?: boolean; onDeleted?: () => void }) {
   const { db, setAccess, deleteStudent, toast } = useTeacher();
   const on = !db.inactive.some((x) => x.id === s.id);
   const group = cohortOf(db, s.cohortId).isGroup;

@@ -323,7 +323,6 @@ export function demoSnapshot(role: "teacher" | "student" | "group"): Snapshot {
     member_id: member,
     file_name: "my-answer.pdf",
     file_size: 1_240_000,
-    file_path: null,
     drive_file_id: "demo-sub-" + id,
     answer_text: null,
     note: null,
@@ -394,11 +393,6 @@ export function demoSnapshot(role: "teacher" | "student" | "group"): Snapshot {
         created_at: at(-2 * HOUR),
       },
     ],
-    mastery: [
-      { member_id: 11, unit: "Elasticities", strand: "Micro", score: 82, fix: "Practise cross-price calculations" },
-      { member_id: 11, unit: "Market failure", strand: "Micro", score: 64, fix: "Label welfare loss areas on every diagram" },
-      { member_id: 11, unit: "Inflation", strand: "Macro", score: 48, fix: "Revise causes: demand-pull versus cost-push" },
-    ],
     requests: [
       {
         id: 1,
@@ -453,7 +447,6 @@ export function demoSnapshot(role: "teacher" | "student" | "group"): Snapshot {
     assignments: own(snap.assignments),
     announcements: snap.announcements.filter((a) => a.cohort_id === null || a.cohort_id === mine),
     submissions: snap.submissions.filter((x) => x.member_id === meId),
-    mastery: snap.mastery.filter((m) => m.member_id === meId),
     requests: snap.requests.filter((r) => r.member_id === meId && mySessions.has(r.session_id)),
     attempts: snap.attempts.filter((t) => t.member_id === meId),
     questions: snap.questions.filter(

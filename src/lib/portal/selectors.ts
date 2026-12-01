@@ -28,10 +28,6 @@ export const topicOf = (s: { unit: string | null }) => s.unit ?? "";
 export const submissionFor = (db: DB, assignmentId: string, studentId: string) =>
   db.submissions.find((x) => x.assignmentId === assignmentId && x.studentId === studentId);
 
-/** A finished class whose register nobody has taken yet (no one joined, the teacher hasn't marked it). */
-export const registerMissing = (s: Session, now: number) =>
-  new Date(s.start).getTime() + s.durationMin * 60_000 < now && Object.keys(s.attendance).length === 0;
-
 /** Share of finished classes (with a register) the student was present at (100 before the first one). */
 export function attendancePct(db: DB, studentId: string, cohortId: string, now: number) {
   const past = db.sessions.filter(
@@ -41,7 +37,6 @@ export function attendancePct(db: DB, studentId: string, cohortId: string, now: 
   return Math.round((past.filter((s) => s.attendance[studentId]).length / past.length) * 100);
 }
 
-/** Mean score across marked work, or null if nothing is marked yet. */
 /** The students in a class (one, or several in a group class). */
 export const studentsIn = (db: DB, cohortId: string) => db.students.filter((s) => s.cohortId === cohortId);
 
@@ -76,6 +71,7 @@ export function gradingText(a: { grading?: string; maxMarks: number }) {
         : `${a.maxMarks} marks`;
 }
 
+/** Mean score across marked work, or null if nothing is marked yet. */
 export function averagePct(db: DB, studentId: string) {
   const marked = db.submissions.filter(
     (x) => x.studentId === studentId && x.status === "marked" && isScored(db.assignments.find((y) => y.id === x.assignmentId) ?? {}),
@@ -90,9 +86,6 @@ export function averagePct(db: DB, studentId: string) {
 
 export const attemptFor = (db: DB, assignmentId: string, studentId: string) =>
   db.attempts.find((t) => t.assignmentId === assignmentId && t.studentId === studentId);
-
-/** Timed assessments vs ordinary assignments. */
-export const isAssessment = (a: { timeLimitMin?: number }) => !!a.timeLimitMin;
 
 /** Where a student opens a piece of work from inside the portal (`back=1`: closing it returns to where they were). */
 export const workHref = (a: { id: string; timeLimitMin?: number }) =>

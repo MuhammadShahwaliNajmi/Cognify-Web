@@ -47,7 +47,6 @@ type Store = {
   joinWithCode: (code: string) => Promise<{ ok: boolean; message: string }>;
 
   markJoined: (sessionId: string, studentId: string) => Promise<boolean>;
-  toggleAttendance: (sessionId: string, studentId: string) => Promise<boolean>;
   /** teacher: take the register for a student (present or absent) */
   setAttendance: (sessionId: string, studentId: string, present: boolean) => Promise<boolean>;
   setCohortMeet: (cohortId: string, url: string) => Promise<boolean>;
@@ -122,8 +121,6 @@ type Store = {
   /** teacher: let a student take an assessment again (clears their attempt, answer and camera/screen record) */
   allowRetake: (assignmentId: string, studentId: string) => Promise<boolean>;
   markWork: (id: string, m: Pick<Submission, "marks" | "feedback" | "strengths" | "improvements">) => Promise<boolean>;
-  /** open a handed-in piece of work in a new tab */
-  openSubmission: (sub: Submission) => Promise<void>;
   /** teacher: return files with the feedback (marked copy, model answer…) */
   addFeedbackFiles: (submissionId: string, files: File[], onProgress?: (p: number) => void) => Promise<boolean>;
   removeFeedbackFile: (feedbackFileId: string) => Promise<boolean>;
@@ -167,8 +164,6 @@ type Store = {
   /** admin: move a student to another teacher */
   /** admin: every teacher of a student / group, main teacher first */
   setTeachers: (cohortId: string, teacherIds: string[]) => Promise<boolean>;
-  /** teacher: replace a student's weekly class times (upcoming classes follow) */
-  setTimetable: (cohortId: string, slots: { weekday: number; start: string; duration: number }[]) => Promise<boolean>;
   /** teacher: take a student out of the portal without deleting anything, or bring them back */
   archiveStudent: (cohortId: string, archive: boolean) => Promise<boolean>;
   /** teacher: delete a student and everything in their class */
@@ -374,12 +369,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
                 .from("attendance")
                 .upsert({ session_id: num(sessionId), member_id: num(studentId), present: true, joined_at: new Date().toISOString() }),
             ),
-      toggleAttendance: (sessionId, studentId) => {
-        const here = db.sessions.find((s) => s.id === sessionId)?.attendance[studentId] ?? false;
-        return run("Updating the register", (api) =>
-          api.from("attendance").upsert({ session_id: num(sessionId), member_id: num(studentId), present: !here }),
-        );
-      },
       setAttendance: (sessionId, studentId, present) =>
         run("Updating the register", (api) =>
           api.from("attendance").upsert({ session_id: num(sessionId), member_id: num(studentId), present }),
@@ -614,10 +603,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         ),
       deleteAssignment: (id) =>
         run("Deleting the assignment", async (api) => {
-          if (db.assignments.some((a) => a.id === id && (a.proctorCamera || a.proctorScreen))) {
-            const cleared = await clearAssessmentProctoring(api, id);
-            if (cleared.error) return cleared;
-          }
+          // a proctored assessment's camera and screen stills go to the Drive bin with it
+          if (db.assignments.some((a) => a.id === id && (a.proctorCamera || a.proctorScreen))) await clearAssessmentProctoring(id);
           return api.from("assignments").delete().eq("id", num(id));
         }),
       openAttachment: (assignmentId) => open(() => fileLink("assignment", assignmentId)),
@@ -625,16 +612,12 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         if (parent) return viewOnly();
         if (!sb) return false;
         const existing = db.submissions.find((x) => x.assignmentId === assignmentId && x.studentId === studentId);
-        let stored: { drive_file_id: string | null; file_path: string | null; mime_type: string | null } = {
-          drive_file_id: existing?.driveFileId ?? null,
-          file_path: existing?.filePath ?? null,
-          mime_type: null,
-        };
+        let stored: { drive_file_id: string | null; mime_type: string | null } = { drive_file_id: existing?.driveFileId ?? null, mime_type: null };
         if (file)
           try {
             // every file lives in the school's Google Drive
             const up = await uploadFile(file, { purpose: "submission", assignmentId }, onProgress);
-            stored = { drive_file_id: up.id, file_path: null, mime_type: up.mimeType || file.type || null };
+            stored = { drive_file_id: up.id, mime_type: up.mimeType || file.type || null };
           } catch (e) {
             toast(
               e instanceof StorageError && e.status === 503
@@ -708,14 +691,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
             marked_at: new Date().toISOString(),
           }),
         ),
-      openSubmission: (sub) =>
-        open(async () => {
-          if (sub.driveFileId) return fileLink("submission", sub.id);
-          if (!sb || !sub.filePath) throw new Error("No file was attached.");
-          const { data, error } = await sb.storage.from("submissions").createSignedUrl(sub.filePath, 600);
-          if (!data) throw new Error(error?.message ?? "No file was attached.");
-          return data.signedUrl;
-        }),
 
       /* ---------- files, announcements, students ---------- */
       addResource: (r) =>
@@ -816,8 +791,6 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
           api.rpc("set_cohort_teachers", { p_cohort: num(cohortId), p_teachers: teacherIds.map(num) }),
         ),
       deleteAnnouncement: (id) => run("Deleting the announcement", (api) => api.from("announcements").delete().eq("id", num(id))),
-      setTimetable: (cohortId, slots) =>
-        run("Saving the timetable", (api) => api.rpc("set_timetable", { p_cohort: num(cohortId), p_slots: slots })),
       archiveStudent: (cohortId, archive) =>
         run(archive ? "Archiving the student" : "Restoring the student", (api) =>
           api.rpc("archive_student", { p_cohort: num(cohortId), p_archive: archive }),

@@ -6,7 +6,7 @@ import { fmtRelative } from "@/lib/portal/format";
 import type { Assignment, DB, Student, Submission } from "@/lib/portal/types";
 import { Avatar, Status } from "./ui";
 
-export type MemberWork = {
+type MemberWork = {
   st: Student;
   sub?: Submission;
   state: AssessmentState | "todo" | "handed-in" | "returned" | "missing";

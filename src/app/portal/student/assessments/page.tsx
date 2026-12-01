@@ -204,7 +204,7 @@ function Room({ a }: { a: Assignment }) {
                 type="file"
                 accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic"
                 multiple
-                className="sr-only"
+                className="sr-only" tabIndex={-1} aria-hidden="true"
                 onChange={async (e) => {
                   const files = Array.from(e.target.files ?? []);
                   e.target.value = "";

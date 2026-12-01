@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import { cn } from "@/lib/utils";
 import { usePortal } from "@/lib/portal/store";
 import { makeNonce } from "@/lib/portal/google-redirect";
 
@@ -75,10 +76,11 @@ export function GoogleSignInButton({ onBusy }: { onBusy?: (busy: boolean) => voi
       },
     });
     slot.current.replaceChildren();
-    // reveal Google's button only once its iframe is in, so nothing jumps
+    // reveal Google's button only once its real (iframe) button is in, so nothing jumps;
+    // while loading Google can briefly draw a second, plain version of the button
     const el = slot.current;
     const mo = new MutationObserver(() => {
-      if (el.querySelector("iframe, div[role=button]")) {
+      if (el.querySelector("iframe")) {
         setDrawn(true);
         mo.disconnect();
       }
@@ -122,7 +124,10 @@ export function GoogleSignInButton({ onBusy }: { onBusy?: (busy: boolean) => voi
             Continue with Google
           </button>
         )}
-        <div ref={slot} className={drawn ? "flex w-full justify-center" : "pointer-events-none absolute inset-0 flex justify-center opacity-0"} />
+        <div
+          ref={slot}
+          className={cn("h-[44px] w-full justify-center overflow-hidden", drawn ? "flex" : "pointer-events-none absolute inset-0 flex opacity-0")}
+        />
       </div>
       {failed && (
         <p className="mt-3 text-center text-sm text-navy">

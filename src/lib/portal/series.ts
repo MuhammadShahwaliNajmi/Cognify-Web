@@ -1,12 +1,12 @@
 /** Repeating classes (Google-Calendar-style series): rules, wording and the classes far ahead. */
 import { cohortOf } from "./selectors";
-import type { DB, Session, Slot } from "./types";
+import type { DB, Session } from "./types";
 
 export const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const DAY_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** Classes are stored this many days ahead (matches private.sync_sessions); the calendar draws the rest. */
-export const STORED_DAYS = 120;
+const STORED_DAYS = 120;
 
 export type Rule = {
   seriesId: string;

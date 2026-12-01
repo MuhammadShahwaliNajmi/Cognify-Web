@@ -184,7 +184,6 @@ export type Submission = {
   submittedAt: string; // ISO
   fileName: string;
   fileSize: string; // formatted, e.g. "1.2 MB"
-  filePath?: string; // fallback uploads: private storage path
   driveFileId?: string; // stored file id
   mimeType?: string;
   answerText?: string; // typed answer (assessments)
@@ -215,7 +214,7 @@ export type Announcement = {
   at: string; // ISO
 };
 
-export type Mastery = { unit: string; strand: Strand; score: number; fix: string };
+type Mastery = { unit: string; strand: Strand; score: number; fix: string };
 export type GradePoint = { label: string; pct: number };
 
 export type Progress = {

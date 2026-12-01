@@ -28,7 +28,7 @@ import { ResourceViewer } from "./resources";
 /* ------------------------------------------------------------------ */
 
 type RepeatMode = "none" | "daily" | "weekly" | "weekdays" | "custom";
-export type Repeat = {
+type Repeat = {
   mode: RepeatMode;
   weekdays: number[];
   everyWeeks: number;
@@ -48,7 +48,7 @@ const inMonths = (day: string, n: number) => {
 };
 
 /** The picker's starting state for a class (and its series, if it repeats). */
-export function repeatFrom(rule: Pick<Rule, "weekdays" | "everyWeeks" | "endsOn"> | null, day: string): Repeat {
+function repeatFrom(rule: Pick<Rule, "weekdays" | "everyWeeks" | "endsOn"> | null, day: string): Repeat {
   const base: Repeat = { mode: "none", weekdays: [isoDayOf(day)], everyWeeks: 1, ends: "never", endsOn: inMonths(day, 3), count: 10 };
   if (!rule) return base;
   const days = rule.weekdays.join();
@@ -73,7 +73,7 @@ export function repeatFrom(rule: Pick<Rule, "weekdays" | "everyWeeks" | "endsOn"
 }
 
 /** Days / every N weeks / last day for the database, or null for a one-off class. */
-export function ruleFrom(r: Repeat, day: string): RuleParts | null {
+function ruleFrom(r: Repeat, day: string): RuleParts | null {
   if (r.mode === "none") return null;
   if (r.mode === "daily") return { weekdays: ALL_DAYS, everyWeeks: 1, endsOn: null };
   if (r.mode === "weekdays") return { weekdays: WEEKDAYS, everyWeeks: 1, endsOn: null };
@@ -319,7 +319,7 @@ export function ScheduleForm({
 /* "This class / This and following / All classes"                     */
 /* ------------------------------------------------------------------ */
 
-export type Scope = "this" | "following" | "all";
+type Scope = "this" | "following" | "all";
 const SCOPES: { value: Scope; label: string }[] = [
   { value: "this", label: "This class" },
   { value: "following", label: "This and following classes" },

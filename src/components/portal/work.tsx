@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Download, ExternalLink, Eye, FileText, Paperclip, TrendingUp, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getSupabase } from "@/lib/supabase/client";
 import { fileLink, previewKind, uploadFile } from "@/lib/portal/storage";
 import { usePortal } from "@/lib/portal/store";
 import { fmtBytes, fmtDate, fmtRelative, fmtTime } from "@/lib/portal/format";
@@ -17,19 +16,13 @@ import { PdfView } from "./pdf-view";
 /* Files, shown inside the portal                                       */
 /* ------------------------------------------------------------------ */
 
-/** Signed link to a handed-in file (stored file, or the older built-in bucket). */
+/** Signed link to a handed-in file. */
 async function workLink(sub: Submission, download = false) {
-  if (sub.driveFileId) return fileLink("submission", sub.id, download);
-  const sb = getSupabase();
-  if (!sb || !sub.filePath) throw new Error("No file was attached.");
-  const { data, error } = await sb.storage
-    .from("submissions")
-    .createSignedUrl(sub.filePath, 3600, download ? { download: sub.fileName || true } : undefined);
-  if (!data) throw new Error(error?.message ?? "No file was attached.");
-  return data.signedUrl;
+  if (!sub.driveFileId) throw new Error("No file was attached.");
+  return fileLink("submission", sub.id, download);
 }
 
-export const hasFile = (sub: Submission) => !!(sub.driveFileId || sub.filePath);
+export const hasFile = (sub: Submission) => !!sub.driveFileId;
 
 /** A feedback point without a typed bullet ("- ", "• ", "1. ") — the page adds its own. */
 export const cleanPoint = (s: string) =>
@@ -126,7 +119,7 @@ export function FileView({ file, className, fill }: { file: FileLike; className?
 }
 
 const workFile = (sub: Submission): FileLike => ({
-  key: `w${sub.id}-${sub.driveFileId ?? sub.filePath}`,
+  key: `w${sub.id}-${sub.driveFileId}`,
   name: sub.fileName || "Handed-in work",
   size: sub.fileSize || undefined,
   mime: sub.mimeType,
@@ -171,7 +164,7 @@ export function QuestionPaperField({ a, label = "Question paper" }: { a: Assignm
   return (
     <div>
       <span className={labelCls}>{label}</span>
-      <input ref={input} type="file" className="sr-only" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
+      <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
       {a.attachmentFileId ? (
         <>
           <FileView file={paperFile(a)} className="mt-2 [&_.doc-frame]:h-[60vh] [&_img]:max-h-[60vh]" />

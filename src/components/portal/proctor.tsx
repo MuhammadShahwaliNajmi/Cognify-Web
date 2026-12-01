@@ -217,7 +217,7 @@ export function useProctor(a: Assignment, studentId: string, active: boolean) {
   return { camera, screen, error, turnOnCamera, shareScreen, stop, missing, ready: !missing.camera && !missing.screen };
 }
 
-export type Proctor = ReturnType<typeof useProctor>;
+type Proctor = ReturnType<typeof useProctor>;
 
 function Preview({ stream, className }: { stream: MediaStream; className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);

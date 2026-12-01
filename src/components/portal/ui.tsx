@@ -306,6 +306,7 @@ export function Modal({
   children: React.ReactNode;
 }) {
   const reduce = useReducedMotion();
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -317,6 +318,18 @@ export function Modal({
       document.body.style.overflow = prev;
     };
   }, [open, onClose]);
+  // keyboard and screen-reader users start inside the dialog, and return to where they were
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    const t = window.setTimeout(() => {
+      if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      window.clearTimeout(t);
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   return (
     <AnimatePresence>
@@ -324,6 +337,8 @@ export function Modal({
         <ModalLayer key="modal">
           <div className="absolute inset-0 bg-navy-deep/55" onClick={onClose} aria-hidden="true" />
           <motion.div
+            ref={box}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={title}
@@ -332,7 +347,7 @@ export function Modal({
             exit={reduce ? undefined : { y: 30, opacity: 0 }}
             transition={spring.snappy}
             className={cn(
-              "thin-scroll relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-[0_40px_100px_-30px_rgba(8,16,33,0.6)] md:rounded-[28px] md:p-8",
+              "thin-scroll relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-white p-6 outline-none shadow-[0_40px_100px_-30px_rgba(8,16,33,0.6)] md:rounded-[28px] md:p-8",
               full ? "md:h-[94dvh] md:max-h-[94dvh] md:max-w-[min(1440px,96vw)] md:p-6" : wide ? "md:max-w-3xl" : "md:max-w-xl",
             )}
           >
@@ -475,7 +490,7 @@ export function SectionTitle({ children, action }: { children: React.ReactNode; 
         <span className="h-4 w-[3px] rounded-full bg-gold" />
         {children}
       </h2>
-      {action}
+      {action && <div className="[&_a]:-my-2.5 [&_a]:inline-block [&_a]:py-2.5">{action}</div>}
     </div>
   );
 }
@@ -628,7 +643,7 @@ export function Panel({ title, link, children }: { title: string; link?: { href:
       <div className="flex items-center justify-between rounded-t-xl bg-navy-deep px-5 py-3">
         <p className="text-[13.5px] font-semibold text-gold">{title}</p>
         {link && (
-          <Link href={link.href} className="text-[13px] font-medium text-white/85 hover:text-gold">
+          <Link href={link.href} className="-my-2.5 py-2.5 text-[13px] font-medium text-white/85 hover:text-gold">
             {link.label}
           </Link>
         )}

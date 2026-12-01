@@ -34,7 +34,7 @@ function markedPcts(db: DB, st: Student) {
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((n, x) => n + x, 0) / xs.length) : null);
 
 /** Why a student may need attention (empty = all fine). Looks at the last 30 days. */
-export function studentFlags(db: DB, st: Student, now: number): Flag[] {
+function studentFlags(db: DB, st: Student, now: number): Flag[] {
   const flags: Flag[] = [];
   const att = attendanceIn(db, st, now - 30 * DAY, now);
   if (att.total >= 3 && att.present / att.total < 0.75)
@@ -136,7 +136,7 @@ export function onTimeStreak(db: DB, studentId: string, cohortId: string, now: n
   return n;
 }
 
-export type TeachingRow = { students: number; classes: number; hours: number; attendancePct: number | null; toMark: number };
+type TeachingRow = { students: number; classes: number; hours: number; attendancePct: number | null; toMark: number };
 
 /** Admins: the last `days` of teaching, in total and per teacher (finished classes only). */
 export function teachingOverview(db: DB, now: number, days = 30) {
@@ -232,7 +232,7 @@ function recentAverage(pcts: number[]) {
   return sum / weight;
 }
 
-export type Prediction = { grade: string; pct: number; pieces: number; missed: number; attendance: number };
+type Prediction = { grade: string; pct: number; pieces: number; missed: number; attendance: number };
 
 /**
  * Predicted grade, worked out strictly from marked work and attendance:
