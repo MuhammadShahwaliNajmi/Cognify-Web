@@ -235,14 +235,16 @@ async function route(req: Request): Promise<Response> {
     const n = url.searchParams.get("n") ?? "file";
     const s = url.searchParams.get("s") ?? "";
     if (!f || Number(e) < Date.now() / 1000 || s !== (await sign(`${f}.${e}.${d}`))) {
-      return new Response("This link has expired. Open the file again from the portal.", { status: 403 });
+      return new Response("This link has expired. Open the file again from the portal.", { status: 403, headers: cors(req) });
     }
     const range = req.headers.get("range");
     const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f)}?alt=media`, {
       headers: { Authorization: `Bearer ${await googleToken()}`, ...(range ? { Range: range } : {}) },
     });
-    if (!res.ok && res.status !== 206) return new Response("File not found", { status: 404 });
-    const headers = new Headers();
+    if (!res.ok && res.status !== 206) return new Response("File not found", { status: 404, headers: cors(req) });
+    // the portal's own PDF viewer reads the file directly, so the portal origin may fetch it
+    const headers = new Headers(cors(req));
+    headers.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges");
     for (const h of ["content-type", "content-length", "content-range"]) {
       const v = res.headers.get(h);
       if (v) headers.set(h, v);
@@ -296,6 +298,9 @@ async function route(req: Request): Promise<Response> {
         const { data: t } = await admin.from("assessment_attempts").select("ends_at").eq("assignment_id", a.id).eq("member_id", member.id).maybeSingle();
         if (!t) throw new HttpError(403, "Start the assessment first");
         if (Date.now() > new Date(t.ends_at).getTime() + 2 * 60_000) throw new HttpError(403, "Time is up for this assessment");
+        // submitting ends the assessment: no second hand-in
+        const { data: done } = await admin.from("submissions").select("id").eq("assignment_id", a.id).eq("member_id", member.id).maybeSingle();
+        if (done) throw new HttpError(403, "This assessment has already been submitted");
       }
       parent = await systemFolder(member.cohort_id, "Submissions");
       driveName = `${a.title} — ${name}`;

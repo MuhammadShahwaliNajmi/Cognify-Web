@@ -309,7 +309,7 @@ function Pending({ a, sub }: { a: Assignment; sub?: Submission }) {
               </Btn>
             )}
           </div>
-          {!replacing && hasFile(sub) && <WorkFile sub={sub} className="mt-3 [&_iframe]:h-[55vh]" />}
+          {!replacing && hasFile(sub) && <WorkFile sub={sub} className="mt-3 [&_.doc-frame]:h-[55vh]" />}
           {!replacing && sub.answerText && <TypedAnswer text={sub.answerText} title="Your answer" className="mt-3" />}
           {sub.note && <p className="mt-2.5 text-[13px] italic leading-relaxed text-navy">&ldquo;{sub.note}&rdquo;</p>}
 

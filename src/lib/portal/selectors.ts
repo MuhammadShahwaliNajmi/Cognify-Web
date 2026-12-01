@@ -108,6 +108,8 @@ export function assessmentState(db: DB, a: { id: string; dueAt: string }, studen
   const sub = db.submissions.find((x) => x.assignmentId === a.id && x.studentId === studentId);
   if (sub?.status === "marked") return "marked";
   const t = attemptFor(db, a.id, studentId);
+  // handing in ends a timed assessment: no changes after that
+  if (t && sub) return "submitted";
   if (t) {
     const end = new Date(t.endsAt).getTime();
     if (now < end) return "in-progress";

@@ -378,7 +378,7 @@ function AttemptDetail({ a, student, onClose }: { a: Assignment; student: Studen
       {student && attempt && isProctored(a) && <ProctorRecord a={a} studentId={student.id} />}
 
       {sub?.answerText && <TypedAnswer text={sub.answerText} />}
-      {sub && hasFile(sub) && <WorkFile sub={sub} className="[&_iframe]:h-[60vh]" />}
+      {sub && hasFile(sub) && <WorkFile sub={sub} className="[&_.doc-frame]:h-[60vh]" />}
 
       <div className="flex flex-wrap gap-2.5 border-t border-navy/10 pt-5">
         {sub && (

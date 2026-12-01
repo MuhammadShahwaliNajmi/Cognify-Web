@@ -28,6 +28,7 @@ import { fmtBytes, fmtDate, isDriveUrl } from "@/lib/portal/format";
 import { fileLink, previewKind, uploadFile } from "@/lib/portal/storage";
 import type { Folder, Resource, ResourceType } from "@/lib/portal/types";
 import { Btn, EmptyRow, Field, Modal, Table, Td, fieldCls } from "./ui";
+import { PdfView } from "./pdf-view";
 
 const TYPE_ICON: Record<ResourceType, LucideIcon> = {
   Slides: Presentation,
@@ -100,7 +101,7 @@ export function ResourceViewer({ resource, onClose }: { resource: Resource | nul
                 <span className="h-2 w-2 animate-pulse-node rounded-full bg-gold" />
               </div>
             ) : kind === "pdf" ? (
-              <iframe src={url} title={resource.title} className="h-[70vh] w-full rounded-xl border border-navy/12 bg-white" />
+              <PdfView url={url} title={resource.title} className="h-[70vh] min-h-[420px] w-full overflow-hidden rounded-xl border border-navy/12" onFail={() => setFailed(true)} />
             ) : kind === "image" ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={url} alt={resource.title} className="max-h-[70vh] w-full rounded-xl object-contain" />

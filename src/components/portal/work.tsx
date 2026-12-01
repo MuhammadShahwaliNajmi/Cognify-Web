@@ -11,6 +11,7 @@ import { scoreText } from "@/lib/portal/selectors";
 import type { Assignment, FeedbackFile, Submission } from "@/lib/portal/types";
 import { AutoTextarea, Btn, Label, labelCls } from "./ui";
 import { Ring } from "./charts";
+import { PdfView } from "./pdf-view";
 
 /* ------------------------------------------------------------------ */
 /* Files, shown inside the portal                                       */
@@ -74,7 +75,7 @@ export function FileView({ file, className, fill }: { file: FileLike; className?
     }
   };
 
-  const frame = fill ? "h-full min-h-[60vh]" : "h-[70vh]";
+  const frame = fill ? "h-full min-h-[60vh]" : "h-[70vh] min-h-[420px]";
   return (
     <div className={cn("flex flex-col overflow-hidden rounded-2xl border border-navy/12 bg-white", fill && "h-full", className)}>
       <div className="flex flex-wrap items-center gap-2 border-b border-navy/10 bg-navy/[0.03] px-3 py-2">
@@ -101,7 +102,7 @@ export function FileView({ file, className, fill }: { file: FileLike; className?
             <span className="h-2 w-2 animate-pulse-node rounded-full bg-gold" />
           </div>
         ) : kind === "pdf" ? (
-          <iframe src={url} title={file.name} className={cn("w-full flex-1 bg-white", frame)} />
+          <PdfView url={url} title={file.name} className={cn("w-full flex-1", frame)} onFail={() => setFailed(true)} />
         ) : (
           <div className={cn("overflow-auto bg-navy/[0.03] p-2", frame)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -173,7 +174,7 @@ export function QuestionPaperField({ a, label = "Question paper" }: { a: Assignm
       <input ref={input} type="file" className="sr-only" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
       {a.attachmentFileId ? (
         <>
-          <FileView file={paperFile(a)} className="mt-2 [&_iframe]:h-[45vh] [&_img]:max-h-[45vh]" />
+          <FileView file={paperFile(a)} className="mt-2 [&_.doc-frame]:h-[60vh] [&_img]:max-h-[60vh]" />
           <div className="mt-2.5 flex flex-wrap gap-2">
             <Btn variant="outline" size="sm" disabled={progress !== null || busy} onClick={() => input.current?.click()}>
               <Upload size={14} />

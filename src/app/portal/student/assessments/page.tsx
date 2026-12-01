@@ -38,6 +38,7 @@ function Room({ a }: { a: Assignment }) {
   const key = `cl-answer-${a.id}`;
 
   const [confirming, setConfirming] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [file, setFile] = useState<File | null>(null);
@@ -71,7 +72,7 @@ function Room({ a }: { a: Assignment }) {
   const noScreenHere = !!a.proctorScreen && !canShareScreen();
   const left = attempt ? new Date(attempt.endsAt).getTime() - now : 0;
   const graceLeft = attempt ? new Date(attempt.endsAt).getTime() + GRACE_MS - now : 0;
-  const canSend = live && !busy && (answer.trim().length > 0 || !!file || !!sub);
+  const canSend = live && !busy && !sub && (answer.trim().length > 0 || !!file);
 
   const submit = async () => {
     if (!canSend) return;
@@ -81,7 +82,12 @@ function Room({ a }: { a: Assignment }) {
     setBusy(false);
     if (!ok) return;
     setFile(null);
-    toast(state === "grace" ? "Submitted" : "Submitted. You can still update it until the time is up.");
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* nothing saved */
+    }
+    toast("Submitted");
   };
 
   // time's up: hand in whatever is typed or attached, so nobody loses their
@@ -91,7 +97,7 @@ function Room({ a }: { a: Assignment }) {
     if (state !== "grace" || autoSent.current) return;
     autoSent.current = true;
     const typed = answer.trim();
-    if (file || (typed && typed !== (sub?.answerText ?? "").trim())) void submit();
+    if (!sub && (file || typed)) void submit();
   });
 
   return (
@@ -175,7 +181,7 @@ function Room({ a }: { a: Assignment }) {
           {/* proctored: the paper opens in the page, since a new tab counts as leaving */}
           {a.attachmentFileId &&
             (proctored ? (
-              <FileView file={paperFile(a)} className="[&_iframe]:h-[75vh]" />
+              <FileView file={paperFile(a)} className="[&_.doc-frame]:h-[75vh]" />
             ) : (
               <Btn variant="navy" onClick={() => openAttachment(a.id)}>
                 <Paperclip size={15} /> Open question paper
@@ -225,23 +231,17 @@ function Room({ a }: { a: Assignment }) {
                 </span>
               ) : (
                 <Btn variant="outline" onClick={() => input.current?.click()}>
-                  <UploadCloud size={15} /> {sub?.fileName ? "Replace file" : "Upload file"}
+                  <UploadCloud size={15} /> Upload file
                 </Btn>
               )}
-              {sub?.fileName && !file && <span className="text-sm text-navy">Uploaded: {sub.fileName}</span>}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            <Btn variant="gold" size="lg" disabled={!canSend} onClick={submit}>
+            <Btn variant="gold" size="lg" disabled={!canSend} onClick={() => (state === "grace" ? void submit() : setFinishing(true))}>
               <Send size={16} />
-              {busy ? (file ? `Uploading… ${Math.round(progress * 100)}%` : "Submitting…") : sub ? "Update submission" : "Submit"}
+              {busy ? (file ? `Uploading… ${Math.round(progress * 100)}%` : "Submitting…") : "Submit"}
             </Btn>
-            {sub && (
-              <span className="text-sm font-medium text-navy">
-                Submitted {fmtRelative(sub.submittedAt, now)}
-              </span>
-            )}
           </div>
         </div>
       )}
@@ -261,15 +261,39 @@ function Room({ a }: { a: Assignment }) {
           {state === "time-up" && <p className="text-[15px] text-navy">The time ran out before anything was submitted.</p>}
 
           {sub?.status === "marked" && <FeedbackPanel a={a} sub={sub} now={now} />}
-          {sub && <WorkAndFeedbackFiles key={sub.feedbackFiles.map((f) => f.id).join()} sub={sub} student className="[&_iframe]:h-[60vh]" />}
+          {sub && <WorkAndFeedbackFiles key={sub.feedbackFiles.map((f) => f.id).join()} sub={sub} student className="[&_.doc-frame]:h-[60vh]" />}
           <WorkThread assignmentId={a.id} studentId={me.id} />
         </div>
       )}
+
+      <Modal open={finishing} onClose={() => setFinishing(false)} title="Submit and finish?">
+        <div className="space-y-5">
+          <p className="text-[15px] leading-relaxed text-navy">
+            Submitting ends the assessment. The timer stops and you can&apos;t change or add to your answer afterwards.
+          </p>
+          <div className="flex gap-2.5">
+            <Btn
+              variant="gold"
+              disabled={busy}
+              onClick={() => {
+                setFinishing(false);
+                void submit();
+              }}
+            >
+              <Send size={15} /> Submit and finish
+            </Btn>
+            <Btn variant="ghost" onClick={() => setFinishing(false)}>
+              Keep working
+            </Btn>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={confirming} onClose={() => setConfirming(false)} title="Start now?">
         <div className="space-y-5">
           <p className="text-[15px] leading-relaxed text-navy">
             You&apos;ll have <span className="font-semibold">{a.timeLimitMin} minutes</span>. The clock keeps running even if you close this page.
+            Once you submit, the assessment ends and your answer can&apos;t be changed.
           </p>
           {proctored && <ProctorChecklist a={a} p={p} />}
           <div className="flex gap-2.5">
