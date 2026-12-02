@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Paperclip, Send, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { classLabel, isLate, scoreText } from "@/lib/portal/selectors";
+import { classLabel, cohortOf, isLate, scoreText } from "@/lib/portal/selectors";
 import { useTeacher } from "@/lib/portal/store";
 import { HOUR, fmtBytes, fmtDate, fmtDuration, fmtRelative, fmtTime } from "@/lib/portal/format";
 import { TaskDetails, WorkAndFeedbackFiles, cleanPoint, prefetchWork } from "@/components/portal/work";
@@ -308,8 +308,13 @@ function Submissions() {
           onChange={setWho}
           options={[
             { value: "all", label: "All students" },
-            ...db.cohorts.filter((c) => c.isGroup).map((c) => ({ value: `g:${c.id}`, label: classLabel(c) })),
-            ...[...db.students].sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ value: s.id, label: s.name })),
+            // a group class is one entry; its students aren't listed on their own
+            ...[
+              ...db.cohorts.filter((c) => c.isGroup).map((c) => ({ value: `g:${c.id}`, label: classLabel(c) })),
+              ...db.students
+                .filter((s) => !cohortOf(db, s.cohortId).isGroup)
+                .map((s) => ({ value: s.id, label: s.name })),
+            ].sort((a, b) => a.label.localeCompare(b.label)),
           ]}
         />
       </div>
