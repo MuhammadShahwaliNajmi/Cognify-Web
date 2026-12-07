@@ -3,7 +3,7 @@
  * never shows that: uploads go straight from the browser to storage, and files
  * are opened through short-lived links that the server signs after checking access.
  */
-import { getSupabase } from "@/lib/supabase/client";
+import { getSupabase, viaProxy } from "@/lib/supabase/client";
 
 const FN = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/drive`;
 
@@ -76,11 +76,11 @@ export async function uploadFile(file: File, target: UploadTarget, onProgress?: 
 
 /** Signed link (valid ~1 hour) to view or download a stored file. */
 export const fileLink = (kind: "resource" | "submission" | "assignment" | "feedback", id: string, download = false) =>
-  call<{ url: string }>("link", { kind, id: Number(id), download }).then((r) => r.url);
+  call<{ url: string }>("link", { kind, id: Number(id), download }).then((r) => viaProxy(r.url));
 
 /** Teacher: links for many camera/screen stills at once, keyed by proctor event id. */
 export const proctorLinks = (eventIds: string[]) =>
-  call<{ urls: Record<string, string> }>("link", { kind: "proctoring", ids: eventIds.map(Number) }).then((r) => r.urls);
+  call<{ urls: Record<string, string> }>("link", { kind: "proctoring", ids: eventIds.map(Number) }).then((r) => Object.fromEntries(Object.entries(r.urls).map(([k, v]) => [k, viaProxy(v)])));
 
 /** Teacher: bin the stills of one student's attempt (or of everyone's, without a student). */
 export const trashProctoring = (assignmentId: string, studentId?: string) =>

@@ -7,6 +7,8 @@
 //   /upload            any       → starts a resumable upload; the browser sends the bytes straight to Google
 //   /link              any       → short-lived signed URL for a file the caller may see (checked with RLS)
 //   GET /file                    → streams the file (signed URL only)
+//   /grant             proxy     → checks a signed link for the Cloudflare proxy and hands it a Google token,
+//                                  so the proxy streams the file itself (file bytes skip Supabase bandwidth)
 //   /trash             teacher   → deletes a resource (or a returned feedback file) and moves its file to the bin;
 //                                  with `proctoring`, bins an assessment's camera/screen stills
 //
@@ -260,6 +262,18 @@ async function route(req: Request): Promise<Response> {
     headers.set("Cache-Control", `private, max-age=${Math.max(0, Number(e) - Math.floor(Date.now() / 1000))}`);
     headers.set("Content-Disposition", `${d === "1" ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(n)}`);
     return new Response(res.body, { status: res.status, headers });
+  }
+
+  // ---- the Cloudflare proxy (cloudflare/supabase-proxy.js) asks here before streaming a file from Google
+  if (req.method === "POST" && action === "grant") {
+    const { data: k } = await admin.from("drive_auth").select("proxy_key").eq("id", 1).maybeSingle();
+    if (!k?.proxy_key || req.headers.get("x-proxy-key") !== k.proxy_key) throw new HttpError(403, "Forbidden");
+    const { f = "", e = "", d = "0", s = "" } = await req.json().catch(() => ({}));
+    if (!f || Number(e) < Date.now() / 1000 || s !== (await sign(`${f}.${e}.${d === "1" ? "1" : "0"}`))) {
+      throw new HttpError(403, "This link has expired. Open the file again from the portal.");
+    }
+    const googleAccess = await googleToken();
+    return json(req, { token: googleAccess, exp: cached!.exp });
   }
 
   if (req.method !== "POST") throw new HttpError(405, "Method not allowed");

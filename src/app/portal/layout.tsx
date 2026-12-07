@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <link rel="preconnect" href="https://shrgjfevwjbqlzpqqfck.supabase.co" crossOrigin="" />
+      <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="" />
       <link rel="preload" href="https://accounts.google.com/gsi/client" as="script" />
       <PortalProvider>{children}</PortalProvider>
     </>

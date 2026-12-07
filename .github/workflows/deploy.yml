@@ -29,7 +29,9 @@ jobs:
         env:
           # Public by design (the portal runs in the browser; access is enforced
           # by row-level security in Supabase). Never put secret keys here.
-          NEXT_PUBLIC_SUPABASE_URL: https://shrgjfevwjbqlzpqqfck.supabase.co
+          # The URL is our Cloudflare proxy (cloudflare/supabase-proxy.js): it reaches
+          # networks that block supabase.co and streams files without Supabase egress.
+          NEXT_PUBLIC_SUPABASE_URL: https://concept-lab-api.26020306.workers.dev
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_xNpzkh6NXgakTN9rNkQxsw_O948qPPf
           NEXT_PUBLIC_GOOGLE_CLIENT_ID: 693012559122-tkcqq354iqifu4mdmp3poet5deskp97n.apps.googleusercontent.com
       # GitHub Pages would otherwise strip the _next/ folder via Jekyll.

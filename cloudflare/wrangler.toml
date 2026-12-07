@@ -1,0 +1,6 @@
+# Cloudflare Worker: Supabase proxy for the portal (see supabase-proxy.js).
+# Deploy: cd cloudflare && npx wrangler deploy
+name = "concept-lab-api"
+main = "supabase-proxy.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
