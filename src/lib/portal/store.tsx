@@ -428,14 +428,15 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       deleteSession: (sessionId) => run("Saving the class", (api) => api.from("sessions").delete().eq("id", num(sessionId))),
       addSession: (s) =>
         run("Scheduling the class", (api) =>
-          api.from("sessions").insert({
-            cohort_id: num(s.cohortId),
-            title: s.title,
-            strand: s.strand,
-            unit: s.unit,
-            starts_at: s.start,
-            duration_min: s.durationMin,
-            meet_url: s.meetUrl ?? null,
+          // brings back a cancelled class at the same time instead of clashing with it
+          api.rpc("add_session", {
+            p_cohort: num(s.cohortId),
+            p_title: s.title,
+            p_strand: s.strand,
+            p_unit: s.unit,
+            p_start: s.start,
+            p_duration: s.durationMin,
+            p_meet_url: s.meetUrl ?? null,
           }),
         ),
       rescheduleSession: (sessionId, start, durationMin) =>
